@@ -176,6 +176,12 @@ module.exports = (db) => {
         // --- Auctions (V2 Control) ---
         // "Start Auction" now means creating a new Auction row
         startNewAuction: (itemId) => {
+            // Validator: Must be STANDBY
+            const item = db.prepare("SELECT status FROM items WHERE id = ?").get(itemId);
+            if (!item || item.status !== 'STANDBY') {
+                throw new Error("Only standby auctions can be started or restarted.");
+            }
+
             // 1. Close any existing RUNNING auctions for this item (safety)
             db.prepare("UPDATE auctions SET status = 'CLOSED', end_time = CURRENT_TIMESTAMP WHERE item_id = ? AND status = 'RUNNING'").run(itemId);
 
@@ -192,7 +198,25 @@ module.exports = (db) => {
         },
 
         setStandbyItem: (itemId) => {
-            db.prepare("INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)").run('STANDBY_ITEM_ID', itemId);
+            db.transaction(() => {
+                // 1. Find existing STANDBY items
+                const existingItems = db.prepare("SELECT id FROM items WHERE status = 'STANDBY'").all();
+
+                for (const item of existingItems) {
+                    if (item.id == itemId) continue; // Skip if same (idempotent)
+
+                    // Check if this item has any CLOSED auctions (meaning it was previously active)
+                    // If yes, revert to CLOSED. If no, it was just a new item, revert to NULL/Empty.
+                    const hasHistory = db.prepare("SELECT 1 FROM auctions WHERE item_id = ? AND status = 'CLOSED' LIMIT 1").get(item.id);
+                    const newStatus = hasHistory ? 'CLOSED' : null;
+
+                    db.prepare("UPDATE items SET status = ? WHERE id = ?").run(newStatus, item.id);
+                }
+
+                // 2. Set new item to STANDBY
+                db.prepare("INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)").run('STANDBY_ITEM_ID', itemId);
+                db.prepare("UPDATE items SET status = 'STANDBY' WHERE id = ?").run(itemId);
+            })();
         },
 
         getStandbyItem: () => {

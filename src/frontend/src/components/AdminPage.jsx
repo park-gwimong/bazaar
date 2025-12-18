@@ -101,13 +101,21 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     };
 
     const startAuction = async (itemId) => {
-        await axios.post('/api/admin/auction/start', { itemId });
-        fetchItems(); // Status update
+        try {
+            await axios.post('/api/admin/auction/start', { itemId });
+            fetchItems(); // Status update
+        } catch (err) {
+            alert('Failed to start auction: ' + (err.response?.data?.error || 'Unknown error'));
+        }
     };
 
     const standbyAuction = async (itemId) => {
-        await axios.post('/api/admin/auction/standby', { itemId });
-        alert('Item is on Standby (Preview Mode)');
+        try {
+            await axios.post('/api/admin/auction/standby', { itemId });
+            fetchItems();
+        } catch (err) {
+            alert('Failed to standby: ' + (err.response?.data?.error || 'Unknown error'));
+        }
     };
 
     const closeAuction = async (itemId) => {
@@ -563,9 +571,13 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
 }
 
 function Badge({ status }) {
-    const color = status === 'RUNNING' ? 'bg-red-100 text-red-700' :
-        status === 'CLOSED' ? 'bg-gray-200 text-gray-600' : 'bg-yellow-100 text-yellow-700';
-    return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status}</span>;
+    let color = 'bg-gray-200 text-gray-600';
+    if (status === 'RUNNING') color = 'bg-red-100 text-red-700';
+    else if (status === 'STANDBY') color = 'bg-yellow-100 text-yellow-800';
+    else if (status === 'CLOSED') color = 'bg-gray-200 text-gray-600';
+    else color = 'bg-blue-50 text-blue-600'; // Default/Other
+
+    return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status || 'NONE'}</span>;
 }
 
 function Actions({ item, onStart, onClose, onStandby, onDelete, onEdit, fullWidth }) {
@@ -582,7 +594,12 @@ function Actions({ item, onStart, onClose, onStandby, onDelete, onEdit, fullWidt
             <button onClick={onStandby} className={`${btnClass} bg-yellow-100 text-yellow-700 hover:bg-yellow-200`}>
                 Standby
             </button>
-            <button onClick={onStart} className={`${btnClass} bg-blue-100 text-blue-700 hover:bg-blue-200`}>
+            <button
+                onClick={onStart}
+                disabled={item.status !== 'STANDBY'}
+                className={`${btnClass} ${item.status === 'STANDBY' ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+                title={item.status !== 'STANDBY' ? "Set to Standby first" : ""}
+            >
                 {item.lastAuction ? 'Re-Start' : 'Start'}
             </button>
             <button onClick={onEdit} className={`font-bold py-2 px-3 rounded text-sm bg-gray-200 text-gray-600 hover:bg-blue-100 hover:text-blue-600`}>

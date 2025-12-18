@@ -252,8 +252,7 @@ module.exports = (DataModel, io) => {
         const { itemId } = req.body;
 
         DataModel.setStandbyItem(itemId);
-        const itemInfo = DataModel.getItem(itemId);
-
+        const itemInfo = DataModel.getItem(itemId); // Fetch updated info
         io.emit('auction:standby', { item: itemInfo });
         res.json({ success: true });
     });
@@ -262,7 +261,11 @@ module.exports = (DataModel, io) => {
         const { itemId } = req.body;
         // 1. Close current running (handled by model)
         // 2. Start this one (creates new row)
-        DataModel.startNewAuction(itemId);
+        try {
+            DataModel.startNewAuction(itemId);
+        } catch (e) {
+            return res.status(409).json({ error: e.message });
+        }
 
         // Need item info for broadcast
         const auction = DataModel.getRunningAuctionByItemId(itemId);
