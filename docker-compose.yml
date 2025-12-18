@@ -1,0 +1,18 @@
+
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: bazaar-app
+    ports:
+      - "3000:3000"
+    volumes:
+      - bazaar_data:/data
+    environment:
+      - NODE_ENV=production
+      - ADMIN_PASSWORD=admin1234
+    restart: unless-stopped
+
+volumes:
+  bazaar_data:
