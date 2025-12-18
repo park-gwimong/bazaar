@@ -64,7 +64,7 @@ function App() {
     }
 
     // User Views
-    if (user) {
+    if (user && bazaarStatus !== 'SCHEDULED') {
         return <AuctionPage socket={socket} user={user} bazaarStatus={bazaarStatus} setUser={setUser} />;
     }
 
