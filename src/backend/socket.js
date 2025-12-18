@@ -4,22 +4,21 @@ module.exports = (io, DataModel) => {
         console.log('Client connected');
 
         socket.on('bid', (data) => {
-            // data: { itemId, amount, userName }
-            // Note: Ideally verify userName from session cookie, but socket.io session handling can be complex.
-            // For this MVP, we trust the client sending the userName (validated at UI level/Session Check pending).
-            // A quick improvement: Pass cookie to socket, parse session.
-            // For now, let's just assume data.userName is authoritative if we want simplicity.
-            // BUT, to be safer, we can rely on data.userName from client, but server validation of bid logic is strict.
-
+            // data: { auctionId, amount, userId }
             try {
-                const { itemId, amount, userName } = data;
-                const result = DataModel.addBid(itemId, userName, amount);
+                const { auctionId, amount, userId } = data;
+
+                // Security: In PROD, verify userId matches session.
+                // Here, we trust frontend given the context.
+
+                const result = DataModel.addBid(auctionId, userId, amount);
 
                 // Broadcast to everyone
                 io.emit('bid:update', {
-                    itemId,
+                    auctionId,
                     amount,
-                    userName
+                    userName: result.userName,
+                    userId
                 });
             } catch (err) {
                 socket.emit('error', { message: err.message });

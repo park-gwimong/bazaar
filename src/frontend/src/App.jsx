@@ -12,18 +12,17 @@ const socket = io('/', { path: '/socket.io' });
 
 function App() {
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
-    const [user, setUser] = useState(null); // { name: '...' }
-    const [view, setView] = useState('LANDING'); // LANDING, AUCTION, ADMIN_LOGIN, ADMIN_DASHBOARD
+    const [user, setUser] = useState(null); // { id, name }
+    const [view, setView] = useState('LANDING');
     const [loading, setLoading] = useState(true);
 
     // Initial Fetch
     useEffect(() => {
         fetchState();
 
-        // Check path for basic routing (Admin vs User)
         const path = window.location.pathname;
         if (path === '/admin') {
-            setView('ADMIN_LOGIN'); // Verify session later
+            setView('ADMIN_LOGIN');
         }
 
         socket.on('state:update', (data) => {
@@ -41,7 +40,7 @@ function App() {
             const res = await axios.get('/api/public/state');
             setBazaarStatus(res.data.bazaarStatus);
             if (res.data.currentUser) {
-                setUser({ name: res.data.currentUser });
+                setUser(res.data.currentUser);
             }
             setLoading(false);
         } catch (err) {
@@ -50,20 +49,14 @@ function App() {
         }
     };
 
-    const handleEnter = (userName) => {
-        setUser({ name: userName });
+    const handleEnter = (userInfo) => {
+        setUser(userInfo); // Expect {id, name}
         setView('AUCTION');
     };
 
-    // Determine View based on State
-    // If user is just visiting root:
-    // SCHEDULED -> Landing
-    // LIVE -> Landing (with 'Enter' button) -> Auction
-    // ENDED -> Auction (Results)
+    if (loading) return <div className="flex items-center justify-center h-screen bg-black text-white">Loading...</div>;
 
-    if (loading) return <div className="flex items-center justify-center h-screen">Loading...</div>;
-
-    // Simple Router
+    // Admin Route
     if (view === 'ADMIN_LOGIN' || view === 'ADMIN_DASHBOARD') {
         return view === 'ADMIN_LOGIN' ?
             <AdminLogin onLogin={() => setView('ADMIN_DASHBOARD')} /> :
@@ -72,8 +65,7 @@ function App() {
 
     // User Views
     if (user) {
-        // Logged in user always sees Auction view (Live or Ended)
-        return <AuctionPage socket={socket} user={user} bazaarStatus={bazaarStatus} />;
+        return <AuctionPage socket={socket} user={user} bazaarStatus={bazaarStatus} setUser={setUser} />;
     }
 
     return <LandingPage bazaarStatus={bazaarStatus} onEnter={handleEnter} />;

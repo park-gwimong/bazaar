@@ -14,7 +14,7 @@ export default function AdminPage({ socket, onLogout }) {
         fetchItems();
         axios.get('/api/public/state').then(res => {
             setBazaarStatus(res.data.bazaarStatus);
-            setStartTime(res.data.startTime ? res.data.startTime.slice(0, 16) : ''); // Format for input datetime-local
+            setStartTime(res.data.startTime ? res.data.startTime.slice(0, 16) : '');
         });
     }, []);
 
@@ -45,25 +45,34 @@ export default function AdminPage({ socket, onLogout }) {
     const setBazaarState = async (state) => {
         if (state === 'LIVE') await axios.post('/api/admin/bazaar/start');
         if (state === 'ENDED') await axios.post('/api/admin/bazaar/end');
+        if (state === 'SCHEDULED') await axios.post('/api/admin/bazaar/reset');
         setBazaarStatus(state);
     };
 
     return (
-        <div className="min-h-screen bg-gray-100 text-gray-900 font-sans">
+        <div className="min-h-screen bg-gray-100 text-gray-900 font-sans flex flex-col">
             {/* Header */}
-            <header className="bg-white shadow p-4 flex justify-between items-center">
-                <h1 className="text-xl font-bold text-gray-800">Admin Dashboard</h1>
+            <header className="bg-white shadow p-4 flex justify-between items-center z-10 sticky top-0">
+                <h1 className="text-xl font-bold text-gray-800">Admin</h1>
                 <div className="flex gap-4 items-center">
-                    <span className={`px-2 py-1 rounded text-xs font-bold ${bazaarStatus === 'LIVE' ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700'}`}>
+                    <span className={`px-2 py-1 rounded text-xs font-bold ${bazaarStatus === 'LIVE' ? 'bg-red-500 text-white' :
+                            bazaarStatus === 'ENDED' ? 'bg-gray-800 text-white' : 'bg-green-500 text-white'
+                        }`}>
                         {bazaarStatus}
                     </span>
                     <button onClick={onLogout} className="text-sm text-red-500 hover:underline">Logout</button>
                 </div>
             </header>
 
-            <div className="flex h-[calc(100vh-64px)]">
-                {/* Sidebar */}
-                <aside className="w-64 bg-white border-r border-gray-200 p-4 space-y-2">
+            {/* Tab Nav Mobile */}
+            <div className="bg-white border-b flex md:hidden">
+                <button onClick={() => setActiveTab('BAZAAR')} className={`flex-1 py-3 font-bold text-sm ${activeTab === 'BAZAAR' ? 'border-b-2 border-black' : 'text-gray-500'}`}>BAZAAR</button>
+                <button onClick={() => setActiveTab('ITEMS')} className={`flex-1 py-3 font-bold text-sm ${activeTab === 'ITEMS' ? 'border-b-2 border-black' : 'text-gray-500'}`}>ITEMS</button>
+            </div>
+
+            <div className="flex flex-1 overflow-hidden">
+                {/* Sidebar Desktop */}
+                <aside className="hidden md:block w-64 bg-white border-r border-gray-200 p-4 space-y-2">
                     <button
                         onClick={() => setActiveTab('BAZAAR')}
                         className={`w-full text-left px-4 py-2 rounded ${activeTab === 'BAZAAR' ? 'bg-gray-100 font-bold' : 'hover:bg-gray-50'}`}
@@ -79,36 +88,42 @@ export default function AdminPage({ socket, onLogout }) {
                 </aside>
 
                 {/* Main Content */}
-                <main className="flex-1 p-8 overflow-y-auto">
+                <main className="flex-1 p-4 md:p-8 overflow-y-auto">
                     {activeTab === 'BAZAAR' && (
                         <div className="max-w-xl bg-white p-6 rounded shadow space-y-6">
                             <h2 className="text-xl font-bold border-b pb-2">Bazaar Controls</h2>
 
                             <div>
                                 <label className="block text-sm font-medium mb-1">Start Time</label>
-                                <div className="flex gap-2">
+                                <div className="flex flex-col md:flex-row gap-2">
                                     <input
                                         type="datetime-local"
                                         className="border p-2 rounded w-full"
                                         value={startTime}
                                         onChange={e => setStartTime(e.target.value)}
                                     />
-                                    <button onClick={updateBazaarTime} className="bg-blue-500 text-white px-4 rounded text-sm">Save</button>
+                                    <button onClick={updateBazaarTime} className="bg-blue-500 text-white px-4 py-2 rounded text-sm font-bold">Save</button>
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <button
                                     onClick={() => setBazaarState('LIVE')}
-                                    className="bg-green-500 hover:bg-green-600 text-white py-3 rounded font-bold"
+                                    className="bg-red-500 hover:bg-red-600 text-white py-3 rounded font-bold"
                                 >
                                     START LIVE
                                 </button>
                                 <button
                                     onClick={() => setBazaarState('ENDED')}
-                                    className="bg-red-500 hover:bg-red-600 text-white py-3 rounded font-bold"
+                                    className="bg-gray-800 hover:bg-gray-900 text-white py-3 rounded font-bold"
                                 >
                                     END BAZAAR
+                                </button>
+                                <button
+                                    onClick={() => setBazaarState('SCHEDULED')}
+                                    className="bg-green-500 hover:bg-green-600 text-white py-3 rounded font-bold"
+                                >
+                                    RESET
                                 </button>
                             </div>
                         </div>
@@ -117,9 +132,9 @@ export default function AdminPage({ socket, onLogout }) {
                     {activeTab === 'ITEMS' && (
                         <div className="space-y-8">
                             {/* Add Item */}
-                            <div className="bg-white p-6 rounded shadow">
+                            <div className="bg-white p-4 md:p-6 rounded shadow">
                                 <h2 className="text-lg font-bold mb-4">Register New Item</h2>
-                                <form onSubmit={handleCreateItem} className="flex gap-4">
+                                <form onSubmit={handleCreateItem} className="flex flex-col md:flex-row gap-4">
                                     <input
                                         placeholder="Item Title"
                                         className="border p-2 rounded flex-1"
@@ -127,66 +142,100 @@ export default function AdminPage({ socket, onLogout }) {
                                         onChange={e => setNewItem({ ...newItem, title: e.target.value })}
                                         required
                                     />
-                                    <input
-                                        type="number"
-                                        placeholder="Start Price"
-                                        className="border p-2 rounded w-32"
-                                        value={newItem.startPrice}
-                                        onChange={e => setNewItem({ ...newItem, startPrice: e.target.value })}
-                                        required
-                                    />
-                                    <input
-                                        placeholder="Provider"
-                                        className="border p-2 rounded w-48"
-                                        value={newItem.provider}
-                                        onChange={e => setNewItem({ ...newItem, provider: e.target.value })}
-                                        required
-                                    />
-                                    <button className="bg-black text-white px-6 rounded font-bold">Add</button>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="number"
+                                            placeholder="Start Price"
+                                            className="border p-2 rounded w-1/2 md:w-32"
+                                            value={newItem.startPrice}
+                                            onChange={e => setNewItem({ ...newItem, startPrice: e.target.value })}
+                                            required
+                                        />
+                                        <input
+                                            placeholder="Provider"
+                                            className="border p-2 rounded w-1/2 md:w-48"
+                                            value={newItem.provider}
+                                            onChange={e => setNewItem({ ...newItem, provider: e.target.value })}
+                                            required
+                                        />
+                                    </div>
+                                    <button className="bg-black text-white px-6 py-2 rounded font-bold">Add</button>
                                 </form>
                             </div>
 
                             {/* Item List */}
-                            <div className="bg-white p-6 rounded shadow">
-                                <h2 className="text-lg font-bold mb-4">Item List</h2>
-                                <table className="w-full text-left">
-                                    <thead>
-                                        <tr className="border-b text-gray-500 text-sm">
-                                            <th className="py-2">ID</th>
-                                            <th>Title</th>
-                                            <th>Price</th>
-                                            <th>Status</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {items.map(item => (
-                                            <tr key={item.id} className="border-b last:border-0 hover:bg-gray-50">
-                                                <td className="py-3 text-gray-500">#{item.id}</td>
-                                                <td className="font-medium">{item.title}</td>
-                                                <td>{item.start_price.toLocaleString()}</td>
-                                                <td>
-                                                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${item.status === 'RUNNING' ? 'bg-green-100 text-green-700' :
-                                                        item.status === 'CLOSED' ? 'bg-gray-200 text-gray-600' : 'bg-yellow-100 text-yellow-700'
-                                                        }`}>
-                                                        {item.status}
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    {item.status === 'NONE' && (
-                                                        <button onClick={() => startAuction(item.id)} className="text-blue-600 text-sm font-bold hover:underline">Start Auction</button>
-                                                    )}
-                                                    {item.status === 'RUNNING' && (
-                                                        <button onClick={() => closeAuction(item.id)} className="text-red-500 text-sm font-bold hover:underline">Close Auction</button>
-                                                    )}
-                                                    {item.status === 'CLOSED' && (
-                                                        <span className="text-gray-400 text-sm">Closed</span>
-                                                    )}
-                                                </td>
+                            <div className="space-y-4">
+                                <h2 className="text-lg font-bold">Item List</h2>
+                                {/* Desktop Table - Hidden on Mobile */}
+                                <div className="hidden md:block bg-white rounded shadow overflow-hidden">
+                                    <table className="w-full text-left">
+                                        <thead>
+                                            <tr className="bg-gray-50 border-b text-gray-500 text-sm">
+                                                <th className="py-3 px-4">Info</th>
+                                                <th className="px-4">Status</th>
+                                                <th className="px-4">Last Winner</th>
+                                                <th className="px-4">Action</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody>
+                                            {items.map(item => (
+                                                <tr key={item.id} className="border-b last:border-0 hover:bg-gray-50">
+                                                    <td className="py-3 px-4">
+                                                        <div className="font-bold">{item.title}</div>
+                                                        <div className="text-sm text-gray-500">Provider: {item.provider} | Start: {item.start_price.toLocaleString()}</div>
+                                                    </td>
+                                                    <td className="px-4">
+                                                        <Badge status={item.status} />
+                                                    </td>
+                                                    <td className="px-4 text-sm">
+                                                        {item.lastAuction?.winner_name ? (
+                                                            <div>
+                                                                <span className="font-bold text-blue-600">{item.lastAuction.winner_name}</span>
+                                                                <div className="text-gray-500">{item.lastAuction.final_price?.toLocaleString()} ₩</div>
+                                                            </div>
+                                                        ) : '-'}
+                                                    </td>
+                                                    <td className="px-4">
+                                                        <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} />
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                {/* Mobile Cards - Hidden on Desktop */}
+                                <div className="md:hidden space-y-4">
+                                    {items.map(item => (
+                                        <div key={item.id} className="bg-white p-4 rounded shadow border border-gray-100">
+                                            <div className="flex justify-between items-start mb-2">
+                                                <div>
+                                                    <h3 className="font-bold text-lg">{item.title}</h3>
+                                                    <p className="text-sm text-gray-500">{item.provider}</p>
+                                                </div>
+                                                <Badge status={item.status} />
+                                            </div>
+
+                                            <div className="flex justify-between items-end mb-4 text-sm">
+                                                <div>
+                                                    <span className="text-gray-400">Start Price</span>
+                                                    <div className="font-mono">{item.start_price.toLocaleString()}</div>
+                                                </div>
+                                                {item.lastAuction?.winner_name && (
+                                                    <div className="text-right">
+                                                        <span className="text-gray-400">Last Winner</span>
+                                                        <div className="font-bold text-blue-600">{item.lastAuction.winner_name}</div>
+                                                        <div className="font-mono">{item.lastAuction.final_price?.toLocaleString()} ₩</div>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="pt-2 border-t">
+                                                <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} fullWidth />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         </div>
                     )}
@@ -194,4 +243,20 @@ export default function AdminPage({ socket, onLogout }) {
             </div>
         </div>
     );
+}
+
+function Badge({ status }) {
+    const color = status === 'RUNNING' ? 'bg-red-100 text-red-700' :
+        status === 'CLOSED' ? 'bg-gray-200 text-gray-600' : 'bg-yellow-100 text-yellow-700';
+    return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status}</span>;
+}
+
+function Actions({ item, onStart, onClose, fullWidth }) {
+    const btnClass = `font-bold py-2 px-4 rounded text-sm ${fullWidth ? 'w-full' : ''}`;
+    if (item.status === 'RUNNING') {
+        return <button onClick={onClose} className={`${btnClass} bg-red-500 text-white hover:bg-red-600`}>Stop Auction</button>
+    }
+    return <button onClick={onStart} className={`${btnClass} bg-blue-100 text-blue-700 hover:bg-blue-200`}>
+        {item.lastAuction ? 'Re-Start Auction' : 'Start Auction'}
+    </button>
 }

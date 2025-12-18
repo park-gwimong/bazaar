@@ -36,8 +36,9 @@ export default function LandingPage({ bazaarStatus, onEnter }) {
         e.preventDefault();
         if (!name.trim()) return;
         try {
-            await axios.post('/api/public/enter', { name });
-            onEnter(name);
+            const res = await axios.post('/api/public/enter', { name });
+            // Logic change: pass user object
+            onEnter(res.data.user);
         } catch (err) {
             setError(err.response?.data?.error || 'Error entering bazaar');
         }

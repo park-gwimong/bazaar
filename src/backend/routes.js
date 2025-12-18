@@ -8,7 +8,7 @@ module.exports = (DataModel, io) => {
 
     // --- Middleware ---
     const requireClientAuth = (req, res, next) => {
-        if (!req.session.userName) {
+        if (!req.session.userId) { // Changed to userId
             return res.status(401).json({ error: 'Unauthorized' });
         }
         next();
@@ -26,26 +26,30 @@ module.exports = (DataModel, io) => {
         const bazaarStatus = DataModel.getConfig('BAZAAR_STATUS');
         const startTime = DataModel.getConfig('BAZAAR_START_TIME');
 
-        // Find if any auction is running
-        const items = DataModel.getItems();
-        const activeAuction = items.find(i => i.status === 'RUNNING');
+        let activeAuction = DataModel.getActiveAuction();
         let auctionData = null;
 
         if (activeAuction) {
             const highestBid = DataModel.getHighestBid(activeAuction.id);
             const bids = DataModel.getBids(activeAuction.id);
             auctionData = {
-                item: activeAuction,
-                highestBid,
-                bids
+                item: activeAuction, // Now includes auctionId as 'id' and item details
+                highestBid, // includes userName
+                bids // includes userName
             };
+        }
+
+        // Current User Info
+        let currentUser = null;
+        if (req.session.userId) {
+            currentUser = DataModel.getUser(req.session.userId);
         }
 
         res.json({
             bazaarStatus,
             startTime,
             activeAuction: auctionData,
-            currentUser: req.session.userName || null
+            currentUser
         });
     });
 
@@ -53,17 +57,44 @@ module.exports = (DataModel, io) => {
         const { name } = req.body;
         if (!name) return res.status(400).json({ error: 'Name required' });
 
+        // Logic Check: If name exists, get ID. If not, create.
+        // V1 was simple name check. V2 requires binding.
         const result = DataModel.createUser(name);
+
         if (!result.success) {
-            // If exists, checks if it's the same user session? 
-            // Simplified: Allow login if name exists, just set session. 
-            // Or strictest: Fail. Let's allow for simplicity but warn.
-            // Actually request says: "Names are unique". Let's assume if unique constraint fails, user can't enter with that name.
+            // Could act as "Login" if name exists? 
+            // result.success is true if existing returned.
+            // If error is something else:
             return res.status(400).json({ error: result.error });
         }
 
-        req.session.userName = name;
-        res.json({ success: true, name });
+        req.session.userId = result.user.id;
+        res.json({ success: true, user: result.user });
+    });
+
+    // --- User Protected ---
+    router.use('/user', requireClientAuth);
+
+    router.post('/user/name', (req, res) => {
+        const { newName } = req.body;
+        if (!newName) return res.status(400).json({ error: 'Empty Name' });
+
+        const result = DataModel.updateUserName(req.session.userId, newName);
+        if (!result.success) return res.status(400).json({ error: result.error });
+
+        // Broadcast name change? Complex for history, but for active bids:
+        // We might want to refresh lists.
+        // Ideally emit an event or just let next poll/event handle it.
+        // Let's emit a specific event "user:update" so clients can refresh?
+        // Or simpler: Clients relying on real-time `bids:update` which sends name. 
+        // Past bids might show old name until refresh. Acceptable for now.
+
+        res.json({ success: true, newName });
+    });
+
+    router.get('/user/history', (req, res) => {
+        const history = DataModel.getUserHistory(req.session.userId);
+        res.json(history);
     });
 
     // --- Admin ---
@@ -93,7 +124,15 @@ module.exports = (DataModel, io) => {
 
     router.post('/admin/bazaar/end', (req, res) => {
         DataModel.setConfig('BAZAAR_STATUS', 'ENDED');
+        DataModel.shutdownAllAuctions(); // Close any running
         io.emit('state:update', { bazaarStatus: 'ENDED' });
+        res.json({ success: true });
+    });
+
+    router.post('/admin/bazaar/reset', (req, res) => {
+        DataModel.setConfig('BAZAAR_STATUS', 'SCHEDULED');
+        DataModel.shutdownAllAuctions(); // Ensure clean slate
+        io.emit('state:update', { bazaarStatus: 'SCHEDULED' });
         res.json({ success: true });
     });
 
@@ -105,41 +144,62 @@ module.exports = (DataModel, io) => {
     });
 
     router.get('/admin/items', (req, res) => {
-        res.json(DataModel.getItems());
+        res.json(DataModel.getItems()); // Returns items with lastAuction info
     });
 
     router.post('/admin/items', (req, res) => {
         const { title, startPrice, provider } = req.body;
         DataModel.createItem(title, startPrice, provider);
-        // Push update to admin? usually just fetch again.
         res.json({ success: true });
     });
 
-    // Auction Control
+    // Auction Control V2
     router.post('/admin/auction/start', (req, res) => {
         const { itemId } = req.body;
 
         // 1. Stop any currently running
-        DataModel.stopOtherAuctions();
+        DataModel.shutdownAllAuctions();
 
-        // 2. Start this one
-        DataModel.updateItemStatus(itemId, 'RUNNING');
+        // 2. Start this one (creates new row)
+        const newAuction = DataModel.startNewAuction(itemId); // Returns auction row
 
-        const item = DataModel.getItem(itemId);
+        // Need to join item info for broadcast
+        const itemInfo = DataModel.getItem(itemId);
+        // Combine for frontend convenience: ActiveAuction object
+        const activeAuction = {
+            ...newAuction,
+            title: itemInfo.title,
+            start_price: itemInfo.start_price,
+            provider: itemInfo.provider
+        };
 
         // Broadcast
-        io.emit('auction:start', { item });
+        io.emit('auction:start', { item: activeAuction });
         res.json({ success: true });
     });
 
     router.post('/admin/auction/close', (req, res) => {
-        const { itemId } = req.body;
-        DataModel.updateItemStatus(itemId, 'CLOSED');
+        const { auctionId, itemId } = req.body;
+        // Admin UI might send itemId. We need active auction ID.
+        // Safest is to close active auction for this item.
+        // Assuming single global auction needed?
+        // Let's assume frontend sends correct ID, or we hunt for running auction for this item.
 
-        const item = DataModel.getItem(itemId);
-        const highestBid = DataModel.getHighestBid(itemId);
+        // Simplified: Close ALL running auctions for this item (should be 1)
+        // Or cleaner: DataModel.closeAuction accepts auctionId.
 
-        io.emit('auction:end', { item, winner: highestBid });
+        // Let's try to get running auction for item if auctionId missing
+        let targetId = auctionId;
+        if (!targetId && itemId) {
+            const active = DataModel.getActiveAuction(); // This gets global active
+            if (active && active.item_id == itemId) targetId = active.id;
+        }
+
+        if (!targetId) return res.status(400).json({ error: "No active auction found" });
+
+        const result = DataModel.closeAuction(targetId);
+
+        io.emit('auction:end', { item: result, winner: result.winner });
         res.json({ success: true });
     });
 

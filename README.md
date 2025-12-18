@@ -1,5 +1,5 @@
 
-# 2025 Year-End Charity Bazaar
+# 2025 Year-End Charity Bazaar (V2)
 
 A real-time, mobile-friendly auction system built for the 2025 Charity Bazaar.
 This project is designed to run entirely within Docker, requiring **no local Node.js installation**.
@@ -10,12 +10,21 @@ This project is designed to run entirely within Docker, requiring **no local Nod
     ```bash
     docker compose up --build
     ```
-    *(Note: The build process may take a few minutes the first time as it compiles the Frontend and sets up the Backend environment.)*
+    *(Note: The build process may take a few minutes the first time.)*
 
 2.  **Access**:
     *   **User Interface**: [http://localhost:3000](http://localhost:3000)
     *   **Admin Dashboard**: [http://localhost:3000/admin](http://localhost:3000/admin)
         *   **Password**: `admin1234` (Default, configurable in `.env`)
+
+## ✨ New Features (V2)
+
+*   **Reset Bazaar**: Admin can now reset the event to "Scheduled" status via the dashboard. This keeps user sessions intact but resets the event flow.
+*   **Re-Auction**: Items can be auctioned multiple times. Admin can "Re-Start Auction" on closed items. Previous winners are preserved in history.
+*   **User Identity**:
+    *   Users can **change their name** at any time (click your name in top right).
+    *   **My Winnings**: Users can view their personal history of won items.
+*   **Mobile Admin**: The admin dashboard is now fully responsive, with card-based layouts for mobile devices.
 
 ## 🏗 Architecture
 
@@ -30,19 +39,7 @@ To satisfy the "lightweight" and "no local node" requirements, this project uses
     *   Provides Real-time WebSocket connection for bidding.
 *   **Database**: SQLite (`bazaar.db`)
     *   Persisted via Docker Volume (`bazaar_data`).
-
-## 📱 Features
-
-### User Experience
-*   **Real-time Bidding**: Bids appear instantly for all users via WebSockets.
-*   **Live Updates**: Auction status (Start/End) updates without refresh.
-*   **Mobile First**: Responsive design optimized for phones.
-*   **Persistent Session**: User name is remembered via cookies.
-
-### Admin Tools
-*   **Bazaar Control**: Set Start Time, Start/End entire event.
-*   **Item Management**: Register items with start price and provider.
-*   **Auction Control**: Start and Close auctions for specific items individually.
+    *   **V2 Schema**: Introduced `auctions` table to separate item static data from auction instances.
 
 ## 🛠 Project Structure
 
@@ -53,8 +50,8 @@ To satisfy the "lightweight" and "no local node" requirements, this project uses
 ├── src
 │   ├── backend         # Node.js Server Code
 │   │   ├── server.js   # Entry point
-│   │   ├── db.js       # SQLite connection & Schema
-│   │   ├── model.js    # Data Logic
+│   │   ├── db.js       # SQLite connection & V2 Schema
+│   │   ├── model.js    # Data Logic (Auctions, Bids, Users)
 │   │   ├── routes.js   # REST API
 │   │   └── socket.js   # WebSocket Logic
 │   └── frontend        # React Client Code
@@ -67,9 +64,8 @@ To satisfy the "lightweight" and "no local node" requirements, this project uses
 
 ## ⚠️ Troubleshooting
 
-*   **Port Config**: If port 3000 is in use, modify `docker-compose.yml`.
-*   **Data Reset**: To reset the database, run:
+*   **Data Conflicts**: If you experience issues after the V2 update (schema changes), you may need to reset the database volume:
     ```bash
     docker compose down -v
+    docker compose up --build
     ```
-    This deletes the volume.

@@ -13,14 +13,41 @@ module.exports = (db) => {
         // --- Users ---
         createUser: (name) => {
             try {
-                db.prepare("INSERT INTO users (name) VALUES (?)").run(name);
-                return { success: true };
+                // Return existing user if name matches?
+                const existing = db.prepare("SELECT * FROM users WHERE name = ?").get(name);
+                if (existing) return { success: true, user: existing };
+
+                const res = db.prepare("INSERT INTO users (name) VALUES (?)").run(name);
+                return { success: true, user: { id: res.lastInsertRowid, name } };
             } catch (err) {
-                if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
-                    return { success: false, error: 'Name already exists' };
-                }
-                throw err;
+                return { success: false, error: 'Error creating user' };
             }
+        },
+        getUser: (id) => {
+            return db.prepare("SELECT * FROM users WHERE id = ?").get(id);
+        },
+        getUserByName: (name) => {
+            return db.prepare("SELECT * FROM users WHERE name = ?").get(name);
+        },
+        updateUserName: (id, newName) => {
+            try {
+                db.prepare("UPDATE users SET name = ? WHERE id = ?").run(newName, id);
+                return { success: true };
+            } catch (e) {
+                if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') return { success: false, error: 'Name taken' };
+                throw e;
+            }
+        },
+        getUserHistory: (userId) => {
+            // Get auctions where this user is the winner
+            // Join with items to get title
+            return db.prepare(`
+                SELECT a.*, i.title, i.provider 
+                FROM auctions a
+                JOIN items i ON a.item_id = i.id
+                WHERE a.winner_user_id = ? AND a.status = 'CLOSED'
+                ORDER BY a.end_time DESC
+            `).all(userId);
         },
 
         // --- Items ---
@@ -29,44 +56,130 @@ module.exports = (db) => {
                 .run(title, startPrice, provider);
         },
         getItems: () => {
-            return db.prepare("SELECT * FROM items ORDER BY id DESC").all();
+            // We want item list + info about LAST closed auction (winner/price)
+            // This is a bit complex in SQLite. We can fetch items and then map.
+            const items = db.prepare("SELECT * FROM items ORDER BY id DESC").all();
+            const populated = items.map(item => {
+                const lastAuction = db.prepare(`
+                     SELECT a.*, u.name as winner_name 
+                     FROM auctions a 
+                     LEFT JOIN users u ON a.winner_user_id = u.id
+                     WHERE a.item_id = ? AND a.status = 'CLOSED' 
+                     ORDER BY a.end_time DESC LIMIT 1
+                 `).get(item.id);
+                return { ...item, lastAuction };
+            });
+            return populated;
         },
         getItem: (id) => {
             return db.prepare("SELECT * FROM items WHERE id = ?").get(id);
         },
-        updateItemStatus: (id, status) => {
-            db.prepare("UPDATE items SET status = ? WHERE id = ?").run(status, id);
+
+        // --- Auctions (V2 Control) ---
+        // "Start Auction" now means creating a new Auction row
+        startNewAuction: (itemId) => {
+            // 1. Close any existing RUNNING auctions for this item (safety)
+            db.prepare("UPDATE auctions SET status = 'CLOSED', end_time = CURRENT_TIMESTAMP WHERE item_id = ? AND status = 'RUNNING'").run(itemId);
+
+            // 2. Create new Auction
+            const res = db.prepare("INSERT INTO auctions (item_id, status) VALUES (?, 'RUNNING')").run(itemId);
+
+            // 3. Update Item status cache (optional but good for UI consistency)
+            db.prepare("UPDATE items SET status = 'RUNNING' WHERE id = ?").run(itemId);
+
+            return db.prepare("SELECT * FROM auctions WHERE id = ?").get(res.lastInsertRowid);
         },
-        stopOtherAuctions: () => {
+
+        closeAuction: (auctionId) => {
+            // Calculate winner
+            const highestBid = db.prepare("SELECT * FROM bids WHERE auction_id = ? ORDER BY amount DESC LIMIT 1").get(auctionId);
+            const winnerId = highestBid ? highestBid.user_id : null;
+            const finalPrice = highestBid ? highestBid.amount : 0;
+
+            db.prepare(`
+                UPDATE auctions 
+                SET status = 'CLOSED', end_time = CURRENT_TIMESTAMP, winner_user_id = ?, final_price = ? 
+                WHERE id = ?
+            `).run(winnerId, finalPrice, auctionId);
+
+            // Update item cache
+            const auction = db.prepare("SELECT * FROM auctions WHERE id = ?").get(auctionId);
+            db.prepare("UPDATE items SET status = 'CLOSED' WHERE id = ?").run(auction.item_id);
+
+            // Return full info
+            if (winnerId) {
+                const winner = db.prepare("SELECT * FROM users WHERE id = ?").get(winnerId);
+                return { ...auction, winner };
+            }
+            return { ...auction, winner: null };
+        },
+
+        shutdownAllAuctions: () => {
+            // For "End Bazaar" or "Reset"
+            db.prepare("UPDATE auctions SET status = 'CLOSED', end_time = CURRENT_TIMESTAMP WHERE status = 'RUNNING'").run();
             db.prepare("UPDATE items SET status = 'CLOSED' WHERE status = 'RUNNING'").run();
         },
 
-        // --- Bids ---
-        addBid: (itemId, userName, amount) => {
-            // Verify item is RUNNING
-            const item = db.prepare("SELECT * FROM items WHERE id = ?").get(itemId);
-            if (!item || item.status !== 'RUNNING') {
+        getActiveAuction: () => {
+            // Find one running auction
+            // Assuming only 1 global auction running allowed
+            const auction = db.prepare(`
+                SELECT a.*, i.title, i.start_price, i.provider 
+                FROM auctions a
+                JOIN items i ON a.item_id = i.id
+                WHERE a.status = 'RUNNING' 
+                LIMIT 1
+            `).get();
+            return auction;
+        },
+
+        // --- Bids V2 ---
+        addBid: (auctionId, userId, amount) => {
+            // Verify auction RUNNING
+            const auction = db.prepare("SELECT * FROM auctions WHERE id = ?").get(auctionId);
+            if (!auction || auction.status !== 'RUNNING') {
                 throw new Error("Auction is not running");
             }
+            const item = db.prepare("SELECT * FROM items WHERE id = ?").get(auction.item_id);
 
-            // Verify amount > current max
-            const maxBid = db.prepare("SELECT MAX(amount) as max FROM bids WHERE item_id = ?").get(itemId);
+            // Verify amount
+            const maxBid = db.prepare("SELECT MAX(amount) as max FROM bids WHERE auction_id = ?").get(auctionId);
             const currentMax = maxBid.max || item.start_price;
 
             if (amount <= currentMax) {
                 throw new Error(`Bid must be higher than ${currentMax}`);
             }
 
-            db.prepare("INSERT INTO bids (item_id, user_name, amount) VALUES (?, ?, ?)")
-                .run(itemId, userName, amount);
+            db.prepare("INSERT INTO bids (auction_id, user_id, amount) VALUES (?, ?, ?)")
+                .run(auctionId, userId, amount);
 
-            return { itemId, userName, amount, prevMax: currentMax };
+            const user = db.prepare("SELECT name FROM users WHERE id = ?").get(userId);
+
+            return {
+                auctionId,
+                userId,
+                userName: user.name,
+                amount,
+                prevMax: currentMax
+            };
         },
-        getBids: (itemId) => {
-            return db.prepare("SELECT * FROM bids WHERE item_id = ? ORDER BY amount DESC").all(itemId);
+        getBids: (auctionId) => {
+            return db.prepare(`
+                SELECT b.*, u.name as userName 
+                FROM bids b
+                JOIN users u ON b.user_id = u.id
+                WHERE b.auction_id = ? 
+                ORDER BY b.amount DESC
+            `).all(auctionId);
         },
-        getHighestBid: (itemId) => {
-            return db.prepare("SELECT * FROM bids WHERE item_id = ? ORDER BY amount DESC LIMIT 1").get(itemId);
+        getHighestBid: (auctionId) => {
+            return db.prepare(`
+                SELECT b.*, u.name as userName 
+                FROM bids b
+                JOIN users u ON b.user_id = u.id
+                WHERE b.auction_id = ? 
+                ORDER BY b.amount DESC LIMIT 1
+            `).get(auctionId);
         }
     };
 };
