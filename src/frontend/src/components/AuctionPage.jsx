@@ -126,29 +126,29 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                     >
                         <div className="bg-neutral-800 p-8 rounded-2xl w-full max-w-md border border-neutral-700 shadow-2xl">
                             <div className="flex justify-between items-center mb-6">
-                                <h2 className="text-2xl font-bold">My Profile</h2>
+                                <h2 className="text-2xl font-bold">내 프로필</h2>
                                 <button onClick={toggleProfile} className="text-gray-400 hover:text-white">✕</button>
                             </div>
 
                             <div className="mb-8">
-                                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Change Name</label>
+                                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">이름 변경</label>
                                 <form onSubmit={updateName} className="flex gap-2">
                                     <input value={newName} onChange={e => setNewName(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded px-3 flex-1 text-white" />
-                                    <button className="bg-primary px-4 rounded text-white font-bold">Save</button>
+                                    <button className="bg-primary px-4 rounded text-white font-bold">저장</button>
                                 </form>
                             </div>
 
                             <div>
-                                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">My Winnings</label>
+                                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">나의 낙찰 내역</label>
                                 <div className="max-h-60 overflow-y-auto space-y-2 pr-2">
-                                    {myHistory.length === 0 ? <p className="text-gray-600 italic text-sm">No winnings yet.</p> :
+                                    {myHistory.length === 0 ? <p className="text-gray-600 italic text-sm">아직 낙찰된 내역이 없습니다.</p> :
                                         myHistory.map(h => (
                                             <div key={h.id} className="bg-neutral-900 p-3 rounded flex justify-between items-center border border-neutral-700">
                                                 <div>
                                                     <p className="font-bold text-white">{h.title}</p>
                                                     <p className="text-xs text-gray-400">{new Date(h.end_time).toLocaleDateString()}</p>
                                                 </div>
-                                                <div className="text-primary font-mono font-bold">{h.final_price?.toLocaleString()} ₩</div>
+                                                <div className="text-primary font-mono font-bold">{h.final_price?.toLocaleString()} 원</div>
                                             </div>
                                         ))
                                     }
@@ -163,26 +163,30 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
             {/* MAIN CONTENT */}
             {bazaarStatus === 'ENDED' ? (
                 <div className="w-full h-screen flex flex-col items-center justify-center p-6 text-center">
-                    <h1 className="text-4xl font-bold mb-4">Bazaar Ended</h1>
-                    <p className="text-gray-400">Thank you for participating!</p>
+                    <h1 className="text-4xl font-bold mb-4">바자회 종료</h1>
+                    <p className="text-gray-400">참여해주셔서 감사합니다!</p>
                 </div>
             ) : (!activeAuction || activeAuction.status === 'CLOSED') ? (
                 // WAITING OR WINNER
                 <div className="w-full h-screen flex flex-col items-center justify-center p-6 text-center">
                     {activeAuction?.winner ? (
                         <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-                            <h1 className="text-3xl font-bold text-gold mb-2">SOLD!</h1>
+                            <h1 className="text-3xl font-bold text-gold mb-2">낙찰!</h1>
                             <h2 className="text-5xl font-extrabold mb-6">{activeAuction.title}</h2>
                             <div className="bg-white/10 p-8 rounded-xl backdrop-blur-lg">
-                                <p className="text-gray-300 text-sm uppercase">Winner</p>
+                                <p className="text-gray-300 text-sm uppercase">낙찰자</p>
                                 <p className="text-3xl font-bold text-primary mb-4">{activeAuction.winner.name}</p>
-                                <p className="text-gray-300 text-sm uppercase">Amount</p>
-                                <p className="text-4xl font-mono">{activeAuction.final_price?.toLocaleString()} KRW</p>
+                                <p className="text-gray-300 text-sm uppercase">낙찰가</p>
+                                <p className="text-4xl font-mono">{activeAuction.final_price?.toLocaleString()} 원</p>
                             </div>
                         </motion.div>
                     ) : (
-                        <div className="animate-pulse flex flex-col items-center">
-                            <div className="text-lg text-gray-400">Waiting for next auction...</div>
+                        <div className="flex flex-col items-center">
+                            <div className="relative w-16 h-16 mb-6">
+                                <div className="absolute inset-0 border-4 border-neutral-700 rounded-full"></div>
+                                <div className="absolute inset-0 border-4 border-primary rounded-full border-t-transparent animate-spin"></div>
+                            </div>
+                            <p className="text-xl text-gray-400 animate-pulse">다음 경매를 준비중입니다...</p>
                         </div>
                     )}
                 </div>
@@ -192,24 +196,24 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                     {/* LEFT: Item Info */}
                     <div className="flex-1 p-6 md:p-12 flex flex-col justify-center items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800">
                         <span className="bg-red-500/20 text-red-500 px-3 py-1 rounded-full text-xs font-bold tracking-wider mb-4 animate-pulse">
-                            ● LIVE AUCTION
+                            ● 진행중
                         </span>
                         <h1 className="text-4xl md:text-6xl font-bold mb-2 text-center md:text-left">{activeAuction.title}</h1>
-                        <p className="text-gray-400 mb-8">Provided by {activeAuction.provider}</p>
+                        <p className="text-gray-400 mb-8">기부자: {activeAuction.provider}</p>
 
                         <div className="bg-neutral-800 p-6 rounded-2xl w-full max-w-sm mb-8">
-                            <p className="text-gray-500 text-sm mb-1">Current Highest Bid</p>
+                            <p className="text-gray-500 text-sm mb-1">현재 최고가</p>
                             <div className="text-5xl font-mono font-bold text-white mb-2">
-                                {(bids[0]?.amount || activeAuction.start_price)?.toLocaleString()} <span className="text-lg text-gray-500">KRW</span>
+                                {(bids[0]?.amount || activeAuction.start_price)?.toLocaleString()} <span className="text-lg text-gray-500">원</span>
                             </div>
-                            {lastBidder && <p className="text-primary font-medium">Held by {lastBidder}</p>}
+                            {lastBidder && <p className="text-primary font-medium">최고 입찰자: {lastBidder}</p>}
                         </div>
 
                         <form onSubmit={placeBid} className="w-full max-w-sm space-y-3">
                             <div className="flex gap-2">
                                 <input
                                     type="number"
-                                    placeholder="Amount..."
+                                    placeholder="금액 입력"
                                     className="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white focus:border-primary focus:outline-none text-lg font-mono"
                                     value={bidAmount}
                                     onChange={e => setBidAmount(e.target.value)}
@@ -218,7 +222,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                                     type="submit"
                                     className="bg-primary hover:bg-red-600 text-white font-bold px-6 py-3 rounded-lg transition-transform transform active:scale-95"
                                 >
-                                    BID
+                                    입찰하기
                                 </button>
                             </div>
                             {error && <p className="text-red-500 text-sm font-medium">{error}</p>}
@@ -227,7 +231,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
 
                     {/* RIGHT: Live Feed */}
                     <div className="flex-1 md:max-w-md bg-neutral-950 p-6 overflow-hidden flex flex-col h-[50vh] md:h-auto">
-                        <h3 className="text-gray-400 font-bold uppercase tracking-widest text-sm mb-4">Live Bids</h3>
+                        <h3 className="text-gray-400 font-bold uppercase tracking-widest text-sm mb-4">실시간 입찰 현황</h3>
                         <div className="flex-1 overflow-y-auto space-y-3 pr-2 scrollbar-hide">
                             <AnimatePresence>
                                 {bids.map((bid, i) => (
