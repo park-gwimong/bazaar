@@ -65,6 +65,22 @@ module.exports = (db) => {
             return db.prepare("INSERT INTO items (title, start_price, provider, category) VALUES (?, ?, ?, ?)")
                 .run(title, startPrice, provider, category || null);
         },
+        createItemsBulk: (items) => {
+            // items: array of { title, startPrice, provider, category }
+            const insert = db.prepare("INSERT INTO items (title, start_price, provider, category) VALUES (?, ?, ?, ?)");
+            const insertMany = db.transaction((items) => {
+                let count = 0;
+                for (const item of items) {
+                    insert.run(item.title, item.startPrice, item.provider, item.category || null);
+                    count++;
+                }
+                return count;
+            });
+            // Ensure table col exists
+            try { db.prepare("ALTER TABLE items ADD COLUMN category TEXT").run(); } catch (e) { }
+
+            return insertMany(items);
+        },
         getItems: () => {
             // We want item list + info about LAST closed auction (winner/price)
             const items = db.prepare("SELECT * FROM items ORDER BY id DESC").all();

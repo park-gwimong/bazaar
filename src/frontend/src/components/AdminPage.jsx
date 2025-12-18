@@ -50,6 +50,56 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
         }
     };
 
+    const handleFileUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+            const text = evt.target.result;
+            // Simple CSV Parser
+            // Assumes header row: name, category, donator, start_price
+            const lines = text.split('\n').filter(l => l.trim());
+            const headers = lines[0].split(',').map(h => h.trim());
+
+            const items = [];
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(',').map(c => c.trim());
+                if (cols.length < 4) continue;
+
+                // Map based on expected order or header name? 
+                // Requirement says columns: name, category, donator, start_price
+                // Let's rely on simple index mapping assuming user follows the template
+                // Index 0: name -> title
+                // Index 1: category -> category
+                // Index 2: donator -> provider
+                // Index 3: start_price -> startPrice
+
+                const item = {
+                    title: cols[0],
+                    category: cols[1],
+                    provider: cols[2],
+                    startPrice: parseFloat(cols[3]) || 0
+                };
+                items.push(item);
+            }
+
+            if (items.length > 0) {
+                try {
+                    const res = await axios.post('/api/admin/items/bulk', { items });
+                    alert(`Successfully imported ${res.data.count} items!`);
+                    fetchItems();
+                } catch (err) {
+                    alert('Import failed: ' + (err.response?.data?.error || err.message));
+                }
+            } else {
+                alert('No valid items found in CSV');
+            }
+            e.target.value = ''; // Reset input
+        };
+        reader.readAsText(file);
+    };
+
     const startAuction = async (itemId) => {
         await axios.post('/api/admin/auction/start', { itemId });
         fetchItems(); // Status update
@@ -210,7 +260,24 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                         <div className="space-y-8">
                             {/* Add Item */}
                             <div className="bg-white p-4 md:p-6 rounded shadow">
-                                <h2 className="text-lg font-bold mb-4">Register New Item</h2>
+                                <div className="flex justify-between items-center mb-4">
+                                    <h2 className="text-lg font-bold">Register New Item</h2>
+                                    <div>
+                                        <input
+                                            type="file"
+                                            accept=".csv"
+                                            id="csvInput"
+                                            className="hidden"
+                                            onChange={handleFileUpload}
+                                        />
+                                        <label
+                                            htmlFor="csvInput"
+                                            className="cursor-pointer bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded text-sm font-bold flex items-center gap-2"
+                                        >
+                                            📂 Import CSV
+                                        </label>
+                                    </div>
+                                </div>
                                 <form onSubmit={handleCreateItem} className="flex flex-col md:flex-row gap-4">
                                     <div className="flex-1">
                                         <input

@@ -190,6 +190,20 @@ module.exports = (DataModel, io) => {
         res.json({ success: true });
     });
 
+    router.post('/admin/items/bulk', requireAdminAuth, (req, res) => {
+        const { items } = req.body; // Expects array
+        if (!items || !Array.isArray(items)) {
+            return res.status(400).json({ error: 'Invalid items array' });
+        }
+        try {
+            const count = DataModel.createItemsBulk(items);
+            res.json({ success: true, count });
+        } catch (e) {
+            console.error(e);
+            res.status(500).json({ error: 'Bulk import failed' });
+        }
+    });
+
     router.delete('/admin/items/:id', requireAdminAuth, (req, res) => {
         try {
             DataModel.deleteItem(req.params.id);
