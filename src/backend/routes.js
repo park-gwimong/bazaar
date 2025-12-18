@@ -159,6 +159,16 @@ module.exports = (DataModel, io) => {
         res.json({ success: true });
     });
 
+    router.delete('/admin/items/:id', requireAdminAuth, (req, res) => {
+        try {
+            DataModel.deleteItem(req.params.id);
+            res.json({ success: true });
+        } catch (e) {
+            console.error(e);
+            res.status(500).json({ error: 'Failed to delete item' });
+        }
+    });
+
     router.get('/admin/users', (req, res) => {
         const stats = DataModel.getAllUserStats();
         res.json(stats);

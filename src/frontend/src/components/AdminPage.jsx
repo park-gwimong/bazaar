@@ -7,6 +7,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [items, setItems] = useState([]);
     const [users, setUsers] = useState([]); // User Stats
     const [searchTerm, setSearchTerm] = useState('');
+    const [deleteModal, setDeleteModal] = useState({ show: false, item: null });
     const [newItem, setNewItem] = useState({ title: '', startPrice: '', provider: '' });
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [startTime, setStartTime] = useState('');
@@ -56,6 +57,17 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     const closeAuction = async (itemId) => {
         await axios.post('/api/admin/auction/close', { itemId });
         fetchItems();
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteModal.item) return;
+        try {
+            await axios.delete(`/api/admin/items/${deleteModal.item.id}`);
+            setDeleteModal({ show: false, item: null });
+            fetchItems();
+        } catch (err) {
+            alert('Failed to delete: ' + (err.response?.data?.error || 'Unknown'));
+        }
     };
 
     const updateBazaarTime = async () => {
@@ -228,7 +240,13 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                         ) : '-'}
                                                     </td>
                                                     <td className="px-4">
-                                                        <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} onStandby={() => standbyAuction(item.id)} />
+                                                        <Actions
+                                                            item={item}
+                                                            onStart={() => startAuction(item.id)}
+                                                            onClose={() => closeAuction(item.id)}
+                                                            onStandby={() => standbyAuction(item.id)}
+                                                            onDelete={() => setDeleteModal({ show: true, item })}
+                                                        />
                                                     </td>
                                                 </tr>
                                             ))}
@@ -263,7 +281,14 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                             </div>
 
                                             <div className="pt-2 border-t">
-                                                <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} onStandby={() => standbyAuction(item.id)} fullWidth />
+                                                <Actions
+                                                    item={item}
+                                                    onStart={() => startAuction(item.id)}
+                                                    onClose={() => closeAuction(item.id)}
+                                                    onStandby={() => standbyAuction(item.id)}
+                                                    onDelete={() => setDeleteModal({ show: true, item })}
+                                                    fullWidth
+                                                />
                                             </div>
                                         </div>
                                     ))}
@@ -321,6 +346,37 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                         </div>
                     )}
                 </main>
+
+                {/* DELETE CONFIRMATION MODAL */}
+                {deleteModal.show && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <div className="bg-white rounded p-6 max-w-sm w-full shadow-lg">
+                            <h3 className="text-lg font-bold text-red-600 mb-2">⚠️ 물품 삭제</h3>
+                            <p className="text-gray-700 mb-4">
+                                <b>{deleteModal.item.title}</b>을(를) 삭제하시겠습니까?
+                                <br /><br />
+                                삭제 시 <span className="text-red-600 font-bold">모든 입찰/낙찰 기록이 제거</span>되며,
+                                누적 기부금 및 사용자별 집계 금액이 감소합니다.
+                                <br />
+                                이 작업은 되돌릴 수 없습니다.
+                            </p>
+                            <div className="flex gap-2 justify-end">
+                                <button
+                                    onClick={() => setDeleteModal({ show: false, item: null })}
+                                    className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 font-bold"
+                                >
+                                    취소
+                                </button>
+                                <button
+                                    onClick={confirmDelete}
+                                    className="px-4 py-2 rounded bg-red-500 hover:bg-red-600 text-white font-bold"
+                                >
+                                    삭제
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div >
         </div >
     );
@@ -332,10 +388,14 @@ function Badge({ status }) {
     return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status}</span>;
 }
 
-function Actions({ item, onStart, onClose, onStandby, fullWidth }) {
+function Actions({ item, onStart, onClose, onStandby, onDelete, fullWidth }) {
     const btnClass = `font-bold py-2 px-4 rounded text-sm flex-1`;
     if (item.status === 'RUNNING') {
-        return <button onClick={onClose} className={`${btnClass} w-full bg-red-500 text-white hover:bg-red-600`}>Stop Auction</button>
+        return (
+            <div className={`flex gap-2 ${fullWidth ? 'w-full' : ''}`}>
+                <button onClick={onClose} className={`${btnClass} w-full bg-red-500 text-white hover:bg-red-600`}>Stop Auction</button>
+            </div>
+        )
     }
     return (
         <div className={`flex gap-2 ${fullWidth ? 'w-full' : ''}`}>
@@ -344,6 +404,9 @@ function Actions({ item, onStart, onClose, onStandby, fullWidth }) {
             </button>
             <button onClick={onStart} className={`${btnClass} bg-blue-100 text-blue-700 hover:bg-blue-200`}>
                 {item.lastAuction ? 'Re-Start' : 'Start'}
+            </button>
+            <button onClick={onDelete} className={`font-bold py-2 px-3 rounded text-sm bg-gray-200 text-gray-600 hover:bg-red-100 hover:text-red-600`}>
+                🗑️
             </button>
         </div>
     );

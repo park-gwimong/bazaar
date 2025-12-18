@@ -76,6 +76,24 @@ module.exports = (db) => {
         getItem: (id) => {
             return db.prepare("SELECT * FROM items WHERE id = ?").get(id);
         },
+        deleteItem: (itemId) => {
+            const deleteTransaction = db.transaction((id) => {
+                // 1. Delete bids associated with auctions of this item
+                db.prepare(`
+                    DELETE FROM bids 
+                    WHERE auction_id IN (SELECT id FROM auctions WHERE item_id = ?)
+                `).run(id);
+
+                // 2. Delete auctions associated with this item
+                db.prepare("DELETE FROM auctions WHERE item_id = ?").run(id);
+
+                // 3. Delete the item itself
+                db.prepare("DELETE FROM items WHERE id = ?").run(id);
+            });
+
+            deleteTransaction(itemId);
+            return { success: true };
+        },
 
         // --- Auctions (V2 Control) ---
         // "Start Auction" now means creating a new Auction row
