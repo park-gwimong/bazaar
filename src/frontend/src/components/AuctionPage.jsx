@@ -16,10 +16,15 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
     const [newName, setNewName] = useState(user.name);
     const [myHistory, setMyHistory] = useState([]);
 
+    // V2.1 Ranking
+    const [showRanking, setShowRanking] = useState(false);
+    const [ranking, setRanking] = useState([]);
+
     const [standbyItem, setStandbyItem] = useState(null);
 
     useEffect(() => {
         fetchState();
+        if (showRanking) fetchRanking();  // Refetch when modal opens
 
         socket.on('auction:standby', ({ item }) => {
             setActiveAuction(null);
@@ -47,9 +52,18 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
         });
 
         socket.on('bid:update', (newBid) => {
-            // Check if bid belongs to current auction?
-            // Ideally yes.
-            setBids(prev => [newBid, ...prev]);
+            // V2 Update based on Unique Bids
+            setBids(prev => {
+                // If this user already has a bid in the list, replace it
+                const exists = prev.find(b => b.userId === newBid.userId);
+                if (exists) {
+                    // Map and replace, then resort
+                    const updated = prev.map(b => b.userId === newBid.userId ? newBid : b);
+                    return updated.sort((a, b) => b.amount - a.amount);
+                }
+                // Else add to top
+                return [newBid, ...prev];
+            });
             setLastBidder(newBid.userName);
         });
 
@@ -59,7 +73,12 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             socket.off('bid:update');
             socket.off('auction:standby');
         };
-    }, [socket, user]);
+    }, [socket, user, showRanking]);
+
+    const fetchRanking = async () => {
+        const res = await axios.get('/api/public/ranking');
+        setRanking(res.data);
+    };
 
     const fetchState = () => {
         fetch('/api/public/state')
@@ -122,21 +141,79 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
     // --- RENDER ---
 
     return (
-        <div className="min-h-screen bg-neutral-900 text-white flex flex-col md:flex-row relative pt-16">
-
-            {/* FIXED NAV BAR */}
-            <nav className="fixed top-0 left-0 right-0 z-50 bg-neutral-900/80 backdrop-blur-md border-b border-white/10 px-4 py-3 flex justify-between items-center h-16">
-                <div className="flex items-center gap-2 overflow-hidden">
-                    <span className="text-gray-400 text-xs font-bold uppercase tracking-wider whitespace-nowrap hidden md:inline">바자회 총 적립 기부 금액</span>
-                    <span className="text-gray-400 text-xs font-bold uppercase tracking-wider whitespace-nowrap md:hidden">누적 기부금</span>
-                    <span className="text-gold font-mono font-bold text-lg truncate">{totalDonation.toLocaleString()} 원</span>
+        <div className="min-h-screen bg-black text-white font-sans flex flex-col md:flex-row overflow-hidden relative">
+            {/* FIXED HEADER */}
+            <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 md:px-6 py-3 md:py-4 bg-neutral-900/80 backdrop-blur-md border-b border-white/10 h-14 md:h-16 transition-all">
+                <div className="flex items-center gap-2 md:gap-4 overflow-hidden">
+                    <div className="bg-white/10 px-3 py-1 md:px-4 md:py-2 rounded-full flex items-center gap-2 border border-white/5 shrink-0 max-w-[50vw]">
+                        <span className="text-gray-400 text-[10px] md:text-xs font-bold uppercase tracking-wider shrink-0">총 누적 기부금</span>
+                        <span className="text-primary font-mono font-bold text-sm md:text-lg truncate">{totalDonation?.toLocaleString()} 원</span>
+                    </div>
+                    <button onClick={() => setShowRanking(true)} className="bg-gold/20 text-gold hover:bg-gold/30 px-2 py-1 md:px-3 rounded-full text-xs md:text-sm font-bold border border-gold/30 transition-colors flex items-center gap-1 shrink-0">
+                        <span>🏆</span> <span className="hidden md:inline">명예의 전당</span>
+                    </button>
                 </div>
-                <button onClick={toggleProfile} className="bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 px-3 py-2 rounded-full font-bold flex items-center gap-2 shrink-0 transition-colors">
-                    <span className="truncate max-w-[100px] text-sm">👤 {user.name}</span>
+
+                <button onClick={toggleProfile} className="flex items-center gap-2 hover:bg-white/10 p-1 md:p-2 rounded-lg transition-colors shrink-0">
+                    <div className="text-right hidden md:block">
+                        <p className="text-sm font-bold text-white">{user.name}</p>
+                        <p className="text-xs text-gray-400">ID: {user.id}</p>
+                    </div>
+                    <div className="w-8 h-8 md:w-8 md:h-8 bg-gradient-to-br from-primary to-purple-600 rounded-full flex items-center justify-center font-bold text-sm shadow-lg ring-2 ring-white/20">
+                        {user.name[0]}
+                    </div>
                 </button>
             </nav>
 
+            {/* SPACER for Fixed Header */}
+            <div className="h-16 md:hidden"></div>
 
+            {/* RANKING MODAL */}
+            <AnimatePresence>
+                {showRanking && (
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+                        <div className="bg-neutral-900 border border-neutral-700 w-full max-w-md rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-gold via-yellow-300 to-gold"></div>
+
+                            <div className="flex justify-between items-center mb-6">
+                                <h2 className="text-2xl font-bold flex items-center gap-2">🏆 명예의 전당</h2>
+                                <button onClick={() => setShowRanking(false)} className="text-gray-400 hover:text-white">✕</button>
+                            </div>
+
+                            <div className="max-h-[60vh] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                                {ranking.length === 0 ? <p className="text-gray-500 text-center py-8">아직 기부 내역이 없습니다.</p> :
+                                    ranking.map((r, idx) => (
+                                        <div key={r.id} className={`p-3 rounded-xl flex justify-between items-center border ${idx === 0 ? 'bg-gold/10 border-gold/50' :
+                                            idx === 1 ? 'bg-gray-300/10 border-gray-300/50' :
+                                                idx === 2 ? 'bg-orange-400/10 border-orange-400/50' :
+                                                    'bg-neutral-800 border-neutral-700'
+                                            }`}>
+                                            <div className="flex items-center gap-3">
+                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${idx === 0 ? 'bg-gold text-black shadow-lg shadow-gold/50' :
+                                                    idx === 1 ? 'bg-gray-300 text-black' :
+                                                        idx === 2 ? 'bg-orange-400 text-black' :
+                                                            'bg-neutral-700 text-gray-400'
+                                                    }`}>
+                                                    {idx + 1}
+                                                </div>
+                                                <div>
+                                                    <p className={`font-bold ${r.id === user.id ? 'text-primary' : 'text-white'}`}>
+                                                        {r.name} {r.id === user.id && '(나)'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="font-mono font-bold text-lg">{r.totalDonation?.toLocaleString()}</p>
+                                                <p className="text-[10px] text-gray-500 uppercase font-bold">Total Donation</p>
+                                            </div>
+                                        </div>
+                                    ))
+                                }
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {/* PROFILE MODAL */}
             <AnimatePresence>

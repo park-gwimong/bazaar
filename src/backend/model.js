@@ -197,8 +197,18 @@ module.exports = (db) => {
                 throw new Error(`Bid must be higher than ${currentMax}`);
             }
 
-            db.prepare("INSERT INTO bids (auction_id, user_id, amount) VALUES (?, ?, ?)")
-                .run(auctionId, userId, amount);
+            // Check if user already bid on this auction
+            const existingBid = db.prepare("SELECT id FROM bids WHERE auction_id = ? AND user_id = ?").get(auctionId, userId);
+
+            if (existingBid) {
+                // Upsert: Update existing bid
+                db.prepare("UPDATE bids SET amount = ?, created_at = CURRENT_TIMESTAMP WHERE id = ?")
+                    .run(amount, existingBid.id);
+            } else {
+                // Insert new bid
+                db.prepare("INSERT INTO bids (auction_id, user_id, amount) VALUES (?, ?, ?)")
+                    .run(auctionId, userId, amount);
+            }
 
             const user = db.prepare("SELECT name FROM users WHERE id = ?").get(userId);
 
@@ -285,7 +295,32 @@ module.exports = (db) => {
                 }
             });
 
-            return Object.values(userMap);
+            return Object.values(userMap).sort((a, b) => b.totalPayment - a.totalPayment);
+        },
+
+        getUserRanking: () => {
+            // Aggregate total donation by user (from valid closed auctions)
+            // JOINs similar to getAllUserStats logic but aggregated in SQL preferably or same logic
+
+            // Note: getAllUserStats already calculates valid totalPayment. 
+            // We can reuse logic or write optimized SQL. 
+            // Normalized stats logic is safer to keep consistent.
+            // Let's use the same logic as getAllUserStats for consistency across endpoints.
+
+            // However, for efficiency, let's try SQL.
+            // SELECT user_id, SUM(final_price) ... FROM auctions ...
+
+            const rows = db.prepare(`
+                SELECT u.id, u.name, SUM(a.final_price) as totalDonation
+                FROM auctions a
+                JOIN users u ON a.winner_user_id = u.id
+                WHERE a.status = 'CLOSED'
+                AND a.id IN (SELECT MAX(id) FROM auctions GROUP BY item_id)
+                GROUP BY u.id
+                ORDER BY totalDonation DESC
+            `).all();
+
+            return rows;
         }
     };
 };

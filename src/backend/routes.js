@@ -65,6 +65,14 @@ module.exports = (DataModel, io) => {
         });
     });
 
+    router.get('/public/ranking', (req, res) => {
+        const ranking = DataModel.getUserRanking();
+        // Maybe add ranking for current user specifically if logged in?
+        // ranking is array [{id, name, totalDonation}, ...]
+        // Frontend can find 'my rank'.
+        res.json(ranking);
+    });
+
     router.post('/public/enter', (req, res) => {
         const { name } = req.body;
         if (!name) return res.status(400).json({ error: 'Name required' });
