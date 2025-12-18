@@ -21,6 +21,12 @@ module.exports = (DataModel, io) => {
         next();
     };
 
+    const broadcastState = () => {
+        const totalDonation = DataModel.getTotalDonation();
+        // We can also broadcast other changing state if needed
+        io.emit('state:update', { totalDonation });
+    };
+
     // --- Public ---
     router.get('/public/state', (req, res) => {
         const bazaarStatus = DataModel.getConfig('BAZAAR_STATUS');
@@ -162,6 +168,7 @@ module.exports = (DataModel, io) => {
     router.delete('/admin/items/:id', requireAdminAuth, (req, res) => {
         try {
             DataModel.deleteItem(req.params.id);
+            broadcastState();
             res.json({ success: true });
         } catch (e) {
             console.error(e);
@@ -185,52 +192,48 @@ module.exports = (DataModel, io) => {
         res.json({ success: true });
     });
 
-    router.post('/admin/auction/start', (req, res) => {
+    router.post('/admin/auction/start', requireAdminAuth, (req, res) => {
         const { itemId } = req.body;
-
-        // 1. Stop any currently running
-        DataModel.shutdownAllAuctions();
-
+        // 1. Close current running (handled by model)
         // 2. Start this one (creates new row)
-        const newAuction = DataModel.startNewAuction(itemId); // Returns auction row
+        DataModel.startNewAuction(itemId);
 
-        // Need to join item info for broadcast
+        // Need item info for broadcast
+        const auction = DataModel.getRunningAuctionByItemId(itemId);
         const itemInfo = DataModel.getItem(itemId);
-        // Combine for frontend convenience: ActiveAuction object
+
         const activeAuction = {
-            ...newAuction,
+            ...auction,
             title: itemInfo.title,
             start_price: itemInfo.start_price,
             provider: itemInfo.provider
         };
 
         // Broadcast
-        io.emit('auction:start', { item: activeAuction });
+        const socketPayload = {
+            item: activeAuction,
+            bids: [],
+            highestBid: null
+        };
+        io.emit('auction:start', socketPayload);
+        broadcastState();
         res.json({ success: true });
     });
 
-    router.post('/admin/auction/close', (req, res) => {
-        const { auctionId, itemId } = req.body;
-        // Admin UI might send itemId. We need active auction ID.
-        // Safest is to close active auction for this item.
-        // Assuming single global auction needed?
-        // Let's assume frontend sends correct ID, or we hunt for running auction for this item.
+    router.post('/admin/auction/close', requireAdminAuth, (req, res) => {
+        const { itemId } = req.body;
+        // Get running auction
+        const running = DataModel.getRunningAuctionByItemId(itemId);
 
-        // Simplified: Close ALL running auctions for this item (should be 1)
-        // Or cleaner: DataModel.closeAuction accepts auctionId.
-
-        // Let's try to get running auction for item if auctionId missing
-        let targetId = auctionId;
-        if (!targetId && itemId) {
-            const active = DataModel.getActiveAuction(); // This gets global active
-            if (active && active.item_id == itemId) targetId = active.id;
+        if (!running) {
+            return res.json({ success: true });
         }
 
-        if (!targetId) return res.status(400).json({ error: "No active auction found" });
+        const result = DataModel.closeAuction(running.id);
+        const item = DataModel.getItem(itemId);
 
-        const result = DataModel.closeAuction(targetId);
-
-        io.emit('auction:end', { item: result, winner: result.winner });
+        io.emit('auction:end', { item: { ...item, status: 'CLOSED' }, winner: result.winner });
+        broadcastState();
         res.json({ success: true });
     });
 

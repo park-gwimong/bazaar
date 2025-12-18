@@ -176,6 +176,9 @@ module.exports = (db) => {
             `).get();
             return auction;
         },
+        getRunningAuctionByItemId: (itemId) => {
+            return db.prepare("SELECT * FROM auctions WHERE item_id = ? AND status = 'RUNNING' ORDER BY id DESC LIMIT 1").get(itemId);
+        },
 
         // --- Bids V2 ---
         addBid: (auctionId, userId, amount) => {
