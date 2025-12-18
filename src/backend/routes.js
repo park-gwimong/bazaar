@@ -232,7 +232,7 @@ module.exports = (DataModel, io) => {
         const result = DataModel.closeAuction(running.id);
         const item = DataModel.getItem(itemId);
 
-        io.emit('auction:end', { item: { ...item, status: 'CLOSED' }, winner: result.winner });
+        io.emit('auction:end', { item: { ...item, ...result, status: 'CLOSED' }, winner: result.winner });
         broadcastState();
         res.json({ success: true });
     });
