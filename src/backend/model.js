@@ -206,6 +206,65 @@ module.exports = (db) => {
                 WHERE b.auction_id = ? 
                 ORDER BY b.amount DESC LIMIT 1
             `).get(auctionId);
+        },
+        // --- Statistics & Admin V2 ---
+        getValidAuctions: () => {
+            // Returns only the LATEST closed auction for each item.
+            return db.prepare(`
+                SELECT a.*, i.title, i.provider 
+                FROM auctions a
+                JOIN items i ON a.item_id = i.id
+                WHERE a.status = 'CLOSED'
+                AND a.id IN (SELECT MAX(id) FROM auctions GROUP BY item_id)
+            `).all();
+        },
+
+        getTotalDonation: () => {
+            // Sum of final_price of all valid closed auctions
+            const rows = db.prepare(`
+                SELECT SUM(final_price) as total
+                FROM auctions
+                WHERE status = 'CLOSED'
+                AND id IN (SELECT MAX(id) FROM auctions GROUP BY item_id)
+            `).get();
+            return rows ? (rows.total || 0) : 0;
+        },
+
+        getAllUserStats: () => {
+            // We need a list of users, and for each:
+            // 1. Total Amount (Sum of valid wins)
+            // 2. Won Items (List of titles)
+
+            // Get all users
+            const users = db.prepare("SELECT id, name FROM users").all();
+
+            // Get all valid auctions
+            const validAuctions = db.prepare(`
+                SELECT a.*, i.title 
+                FROM auctions a
+                JOIN items i ON a.item_id = i.id
+                WHERE a.status = 'CLOSED'
+                AND a.id IN (SELECT MAX(id) FROM auctions GROUP BY item_id)
+            `).all();
+
+            // Map stats
+            const userMap = {};
+            users.forEach(u => {
+                userMap[u.id] = { ...u, totalPayment: 0, wonItems: [] };
+            });
+
+            validAuctions.forEach(auction => {
+                if (auction.winner_user_id && userMap[auction.winner_user_id]) {
+                    userMap[auction.winner_user_id].totalPayment += auction.final_price;
+                    userMap[auction.winner_user_id].wonItems.push({
+                        title: auction.title,
+                        price: auction.final_price,
+                        date: auction.end_time
+                    });
+                }
+            });
+
+            return Object.values(userMap);
         }
     };
 };

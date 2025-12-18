@@ -41,6 +41,8 @@ module.exports = (DataModel, io) => {
 
         const standbyItem = DataModel.getStandbyItem();
 
+        const totalDonation = DataModel.getTotalDonation();
+
         // Current User Info
         let currentUser = null;
         if (req.session.userId) {
@@ -52,7 +54,8 @@ module.exports = (DataModel, io) => {
             startTime,
             activeAuction: auctionData,
             standbyItem,
-            currentUser
+            currentUser,
+            totalDonation
         });
     });
 
@@ -154,6 +157,11 @@ module.exports = (DataModel, io) => {
         const { title, startPrice, provider } = req.body;
         DataModel.createItem(title, startPrice, provider);
         res.json({ success: true });
+    });
+
+    router.get('/admin/users', (req, res) => {
+        const stats = DataModel.getAllUserStats();
+        res.json(stats);
     });
 
     // Auction Control V2

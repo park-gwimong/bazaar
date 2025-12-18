@@ -4,7 +4,7 @@ import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 
-export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
+export default function AuctionPage({ socket, user, setUser, bazaarStatus, totalDonation }) {
     const [activeAuction, setActiveAuction] = useState(null);
     const [bidAmount, setBidAmount] = useState('');
     const [bids, setBids] = useState([]);
@@ -122,14 +122,19 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
     // --- RENDER ---
 
     return (
-        <div className="min-h-screen bg-neutral-900 text-white flex flex-col md:flex-row relative pb-24 md:pb-0">
+        <div className="min-h-screen bg-neutral-900 text-white flex flex-col md:flex-row relative pt-16">
 
-            {/* HEADER / PROFILE BUTTON */}
-            <div className="absolute top-4 right-4 z-50">
-                <button onClick={toggleProfile} className="bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 px-4 py-2 rounded-full font-bold flex items-center gap-2">
-                    <span>👤 {user.name}</span>
+            {/* FIXED NAV BAR */}
+            <nav className="fixed top-0 left-0 right-0 z-50 bg-neutral-900/80 backdrop-blur-md border-b border-white/10 px-4 py-3 flex justify-between items-center h-16">
+                <div className="flex items-center gap-2 overflow-hidden">
+                    <span className="text-gray-400 text-xs font-bold uppercase tracking-wider whitespace-nowrap hidden md:inline">바자회 총 적립 기부 금액</span>
+                    <span className="text-gray-400 text-xs font-bold uppercase tracking-wider whitespace-nowrap md:hidden">누적 기부금</span>
+                    <span className="text-gold font-mono font-bold text-lg truncate">{totalDonation.toLocaleString()} 원</span>
+                </div>
+                <button onClick={toggleProfile} className="bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 px-3 py-2 rounded-full font-bold flex items-center gap-2 shrink-0 transition-colors">
+                    <span className="truncate max-w-[100px] text-sm">👤 {user.name}</span>
                 </button>
-            </div>
+            </nav>
 
 
 
@@ -166,8 +171,15 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                                                 </div>
                                                 <div className="text-primary font-mono font-bold">{h.final_price?.toLocaleString()} 원</div>
                                             </div>
+
                                         ))
                                     }
+                                </div>
+                                <div className="mt-4 pt-4 border-t border-neutral-700 flex justify-between items-center">
+                                    <span className="text-gray-400 font-bold">총 내야할 금액</span>
+                                    <span className="text-xl text-primary font-mono font-bold">
+                                        {myHistory.reduce((acc, h) => acc + (h.final_price || 0), 0).toLocaleString()} 원
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -261,7 +273,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                     </div>
 
                     {/* RIGHT: Live Feed */}
-                    <div className="w-full md:flex-1 bg-neutral-950 p-6 flex flex-col md:h-screen md:overflow-hidden">
+                    <div className="w-full md:flex-1 bg-neutral-950 p-6 flex flex-col md:h-[calc(100vh-4rem)] md:overflow-hidden">
                         <h3 className="text-gray-400 font-bold uppercase tracking-widest text-sm mb-4">실시간 입찰 현황</h3>
                         <div className="flex-1 space-y-3 pr-2 scrollbar-hide flex flex-col md:overflow-y-auto">
                             <AnimatePresence>

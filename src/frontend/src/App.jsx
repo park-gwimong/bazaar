@@ -14,7 +14,9 @@ function App() {
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [user, setUser] = useState(null); // { id, name }
     const [view, setView] = useState('LANDING');
+
     const [loading, setLoading] = useState(true);
+    const [totalDonation, setTotalDonation] = useState(0);
 
     // Initial Fetch
     useEffect(() => {
@@ -28,6 +30,7 @@ function App() {
         socket.on('state:update', (data) => {
             // If server pushes new general state
             if (data.bazaarStatus) setBazaarStatus(data.bazaarStatus);
+            if (data.totalDonation !== undefined) setTotalDonation(data.totalDonation);
         });
 
         return () => {
@@ -42,6 +45,7 @@ function App() {
             if (res.data.currentUser) {
                 setUser(res.data.currentUser);
             }
+            if (res.data.totalDonation) setTotalDonation(res.data.totalDonation);
             setLoading(false);
         } catch (err) {
             console.error(err);
@@ -60,12 +64,12 @@ function App() {
     if (view === 'ADMIN_LOGIN' || view === 'ADMIN_DASHBOARD') {
         return view === 'ADMIN_LOGIN' ?
             <AdminLogin onLogin={() => setView('ADMIN_DASHBOARD')} /> :
-            <AdminPage socket={socket} onLogout={() => setView('ADMIN_LOGIN')} />;
+            <AdminPage socket={socket} onLogout={() => setView('ADMIN_LOGIN')} totalDonation={totalDonation} />;
     }
 
     // User Views
     if (user && bazaarStatus !== 'SCHEDULED') {
-        return <AuctionPage socket={socket} user={user} bazaarStatus={bazaarStatus} setUser={setUser} />;
+        return <AuctionPage socket={socket} user={user} bazaarStatus={bazaarStatus} setUser={setUser} totalDonation={totalDonation} />;
     }
 
     return <LandingPage bazaarStatus={bazaarStatus} onEnter={handleEnter} />;

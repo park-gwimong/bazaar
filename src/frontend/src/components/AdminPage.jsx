@@ -2,9 +2,11 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
-export default function AdminPage({ socket, onLogout }) {
-    const [activeTab, setActiveTab] = useState('BAZAAR'); // BAZAAR, ITEMS
+export default function AdminPage({ socket, onLogout, totalDonation }) {
+    const [activeTab, setActiveTab] = useState('BAZAAR'); // BAZAAR, ITEMS, USERS
     const [items, setItems] = useState([]);
+    const [users, setUsers] = useState([]); // User Stats
+    const [searchTerm, setSearchTerm] = useState('');
     const [newItem, setNewItem] = useState({ title: '', startPrice: '', provider: '' });
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [startTime, setStartTime] = useState('');
@@ -28,6 +30,11 @@ export default function AdminPage({ socket, onLogout }) {
     }, [socket]);
 
     const fetchItems = () => axios.get('/api/admin/items').then(res => setItems(res.data));
+    const fetchUsers = () => axios.get('/api/admin/users').then(res => setUsers(res.data));
+
+    useEffect(() => {
+        if (activeTab === 'USERS') fetchUsers();
+    }, [activeTab]);
 
     const handleCreateItem = async (e) => {
         e.preventDefault();
@@ -69,6 +76,10 @@ export default function AdminPage({ socket, onLogout }) {
             <header className="bg-white shadow p-4 flex justify-between items-center z-10 sticky top-0">
                 <h1 className="text-xl font-bold text-gray-800">Admin</h1>
                 <div className="flex gap-4 items-center">
+                    <div className="bg-gray-100 px-3 py-1 rounded text-sm">
+                        <span className="text-gray-500 text-xs uppercase font-bold mr-2">Total Donation</span>
+                        <span className="font-mono font-bold">{totalDonation?.toLocaleString()} ₩</span>
+                    </div>
                     <span className={`px-2 py-1 rounded text-xs font-bold ${bazaarStatus === 'LIVE' ? 'bg-red-500 text-white' :
                         bazaarStatus === 'ENDED' ? 'bg-gray-800 text-white' : 'bg-green-500 text-white'
                         }`}>
@@ -82,6 +93,7 @@ export default function AdminPage({ socket, onLogout }) {
             <div className="bg-white border-b flex md:hidden">
                 <button onClick={() => setActiveTab('BAZAAR')} className={`flex-1 py-3 font-bold text-sm ${activeTab === 'BAZAAR' ? 'border-b-2 border-black' : 'text-gray-500'}`}>BAZAAR</button>
                 <button onClick={() => setActiveTab('ITEMS')} className={`flex-1 py-3 font-bold text-sm ${activeTab === 'ITEMS' ? 'border-b-2 border-black' : 'text-gray-500'}`}>ITEMS</button>
+                <button onClick={() => setActiveTab('USERS')} className={`flex-1 py-3 font-bold text-sm ${activeTab === 'USERS' ? 'border-b-2 border-black' : 'text-gray-500'}`}>USERS</button>
             </div>
 
             <div className="flex flex-1 overflow-hidden">
@@ -98,6 +110,12 @@ export default function AdminPage({ socket, onLogout }) {
                         className={`w-full text-left px-4 py-2 rounded ${activeTab === 'ITEMS' ? 'bg-gray-100 font-bold' : 'hover:bg-gray-50'}`}
                     >
                         Items & Auctions
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('USERS')}
+                        className={`w-full text-left px-4 py-2 rounded ${activeTab === 'USERS' ? 'bg-gray-100 font-bold' : 'hover:bg-gray-50'}`}
+                    >
+                        User Stats
                     </button>
                 </aside>
 
@@ -252,10 +270,59 @@ export default function AdminPage({ socket, onLogout }) {
                                 </div>
                             </div>
                         </div>
+
+                    )}
+
+                    {activeTab === 'USERS' && (
+                        <div className="bg-white p-6 rounded shadow space-y-4">
+                            <h2 className="text-lg font-bold">User Participation Stats</h2>
+                            <input
+                                placeholder="Search by Name"
+                                className="border p-2 rounded w-full max-w-sm mb-4"
+                                value={searchTerm}
+                                onChange={e => setSearchTerm(e.target.value)}
+                            />
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left">
+                                    <thead>
+                                        <tr className="bg-gray-50 border-b text-gray-500 text-sm">
+                                            <th className="py-3 px-4">User</th>
+                                            <th className="px-4 text-right">Won Count</th>
+                                            <th className="px-4 text-right">Total Payment</th>
+                                            <th className="px-4">Items</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {users.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())).map(u => (
+                                            <tr key={u.id} className="border-b last:border-0 hover:bg-gray-50">
+                                                <td className="py-3 px-4 font-bold">{u.name}</td>
+                                                <td className="px-4 text-right text-sm">{u.wonItems.length}</td>
+                                                <td className="px-4 text-right font-mono font-bold text-blue-600">{u.totalPayment.toLocaleString()} ₩</td>
+                                                <td className="px-4 text-sm text-gray-500">
+                                                    {u.wonItems.length > 0 ? (
+                                                        <details>
+                                                            <summary className="cursor-pointer hover:text-black">View {u.wonItems.length} items</summary>
+                                                            <ul className="pl-4 mt-2 list-disc bg-gray-50 p-2 rounded">
+                                                                {u.wonItems.map((item, idx) => (
+                                                                    <li key={idx}>
+                                                                        {item.title} - <span className="font-mono">{item.price.toLocaleString()}</span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </details>
+                                                    ) : '-'}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     )}
                 </main>
-            </div>
-        </div>
+            </div >
+        </div >
     );
 }
 
