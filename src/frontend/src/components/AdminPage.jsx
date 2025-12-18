@@ -8,6 +8,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [users, setUsers] = useState([]); // User Stats
     const [searchTerm, setSearchTerm] = useState('');
     const [deleteModal, setDeleteModal] = useState({ show: false, item: null });
+    const [editModal, setEditModal] = useState({ show: false, item: null, title: '', startPrice: '', provider: '' });
     const [newItem, setNewItem] = useState({ title: '', startPrice: '', provider: '' });
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [startTime, setStartTime] = useState('');
@@ -67,6 +68,31 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
             fetchItems();
         } catch (err) {
             alert('Failed to delete: ' + (err.response?.data?.error || 'Unknown'));
+        }
+    };
+
+    const handleEditClick = (item) => {
+        setEditModal({
+            show: true,
+            item: item,
+            title: item.title,
+            startPrice: item.start_price,
+            provider: item.provider
+        });
+    };
+
+    const handleUpdateItem = async (e) => {
+        e.preventDefault();
+        try {
+            await axios.put(`/api/admin/items/${editModal.item.id}`, {
+                title: editModal.title,
+                startPrice: editModal.startPrice,
+                provider: editModal.provider
+            });
+            setEditModal({ show: false, item: null, title: '', startPrice: '', provider: '' });
+            fetchItems();
+        } catch (err) {
+            alert('Failed to update: ' + (err.response?.data?.error || 'Unknown'));
         }
     };
 
@@ -246,6 +272,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                             onClose={() => closeAuction(item.id)}
                                                             onStandby={() => standbyAuction(item.id)}
                                                             onDelete={() => setDeleteModal({ show: true, item })}
+                                                            onEdit={() => handleEditClick(item)}
                                                         />
                                                     </td>
                                                 </tr>
@@ -287,6 +314,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                     onClose={() => closeAuction(item.id)}
                                                     onStandby={() => standbyAuction(item.id)}
                                                     onDelete={() => setDeleteModal({ show: true, item })}
+                                                    onEdit={() => handleEditClick(item)}
                                                     fullWidth
                                                 />
                                             </div>
@@ -377,6 +405,64 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                         </div>
                     </div>
                 )}
+
+                {/* EDIT ITEM MODAL */}
+                {editModal.show && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <div className="bg-white rounded p-6 max-w-sm w-full shadow-lg">
+                            <h3 className="text-lg font-bold mb-4">Edit Item</h3>
+                            <form onSubmit={handleUpdateItem} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700">Title</label>
+                                    <input
+                                        className="w-full border p-2 rounded"
+                                        value={editModal.title}
+                                        onChange={e => setEditModal({ ...editModal, title: e.target.value })}
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700">Provider</label>
+                                    <input
+                                        className="w-full border p-2 rounded"
+                                        value={editModal.provider}
+                                        onChange={e => setEditModal({ ...editModal, provider: e.target.value })}
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700">Start Price</label>
+                                    <input
+                                        type="number"
+                                        className="w-full border p-2 rounded"
+                                        value={editModal.startPrice}
+                                        onChange={e => setEditModal({ ...editModal, startPrice: e.target.value })}
+                                        disabled={editModal.item.status === 'RUNNING' || editModal.item.status === 'CLOSED'}
+                                        required
+                                    />
+                                    {(editModal.item.status === 'RUNNING' || editModal.item.status === 'CLOSED') && (
+                                        <p className="text-xs text-red-500 mt-1">Cannot change price of active/closed auction</p>
+                                    )}
+                                </div>
+                                <div className="flex gap-2 justify-end pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditModal({ show: false, item: null, title: '', startPrice: '', provider: '' })}
+                                        className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 font-bold"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                                    >
+                                        Save
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
             </div >
         </div >
     );
@@ -388,7 +474,7 @@ function Badge({ status }) {
     return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status}</span>;
 }
 
-function Actions({ item, onStart, onClose, onStandby, onDelete, fullWidth }) {
+function Actions({ item, onStart, onClose, onStandby, onDelete, onEdit, fullWidth }) {
     const btnClass = `font-bold py-2 px-4 rounded text-sm flex-1`;
     if (item.status === 'RUNNING') {
         return (
@@ -404,6 +490,9 @@ function Actions({ item, onStart, onClose, onStandby, onDelete, fullWidth }) {
             </button>
             <button onClick={onStart} className={`${btnClass} bg-blue-100 text-blue-700 hover:bg-blue-200`}>
                 {item.lastAuction ? 'Re-Start' : 'Start'}
+            </button>
+            <button onClick={onEdit} className={`font-bold py-2 px-3 rounded text-sm bg-gray-200 text-gray-600 hover:bg-blue-100 hover:text-blue-600`}>
+                ✏️
             </button>
             <button onClick={onDelete} className={`font-bold py-2 px-3 rounded text-sm bg-gray-200 text-gray-600 hover:bg-red-100 hover:text-red-600`}>
                 🗑️

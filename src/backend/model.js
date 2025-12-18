@@ -94,6 +94,30 @@ module.exports = (db) => {
             deleteTransaction(itemId);
             return { success: true };
         },
+        updateItem: (id, { title, startPrice, provider }) => {
+            const item = db.prepare("SELECT * FROM items WHERE id = ?").get(id);
+            if (!item) return { success: false, error: 'Item not found' };
+
+            // Policy: Cannot change start_price if auction is/was RUNNING or CLOSED
+            // Assuming item.status tracks this (updates to RUNNING then CLOSED)
+            if (startPrice !== undefined && startPrice != item.start_price) {
+                if (item.status === 'RUNNING' || item.status === 'CLOSED') {
+                    return { success: false, error: 'Cannot change start price of active/closed auction' };
+                }
+            }
+
+            // Build Update
+            // We allow partial updates if we wanted, but UI sends all.
+            // Using COALESCE or JS logic
+            const newTitle = title || item.title;
+            const newPrice = startPrice !== undefined ? startPrice : item.start_price;
+            const newProvider = provider || item.provider;
+
+            db.prepare("UPDATE items SET title = ?, start_price = ?, provider = ? WHERE id = ?")
+                .run(newTitle, newPrice, newProvider, id);
+
+            return { success: true };
+        },
 
         // --- Auctions (V2 Control) ---
         // "Start Auction" now means creating a new Auction row

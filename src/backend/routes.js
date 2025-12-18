@@ -200,6 +200,26 @@ module.exports = (DataModel, io) => {
         }
     });
 
+    router.put('/admin/items/:id', requireAdminAuth, (req, res) => {
+        const { title, startPrice, provider } = req.body;
+        // Basic validation
+        if (!title || !provider || startPrice === undefined) {
+            return res.status(400).json({ error: 'Missing fields' });
+        }
+
+        try {
+            const result = DataModel.updateItem(req.params.id, { title, startPrice, provider });
+            if (!result.success) {
+                return res.status(400).json({ error: result.error });
+            }
+            broadcastState(); // Title/Price changes might affect State (if active) or Logs
+            res.json({ success: true });
+        } catch (e) {
+            console.error(e);
+            res.status(500).json({ error: 'Internal Error' });
+        }
+    });
+
     router.get('/admin/users', (req, res) => {
         const stats = DataModel.getAllUserStats();
         res.json(stats);
