@@ -66,20 +66,27 @@ module.exports = (DataModel, io) => {
     });
 
     router.get('/public/items', (req, res) => {
-        // Fetch all items
-        const allItems = DataModel.getItems();
+        const cursor = req.query.cursor ? parseInt(req.query.cursor) : null;
+        const limit = req.query.limit ? parseInt(req.query.limit) : 10;
 
-        // Map to simple structure for landing page
-        // We only need title and provider (donor name)
-        // Limit to 12 items for UI
-        const simpleList = allItems.slice(0, 12).map(item => ({
+        const items = DataModel.getItemsPaginated(cursor, limit);
+
+        const simpleList = items.map(item => ({
             id: item.id,
             title: item.title,
             provider: item.provider,
             category: item.category
         }));
 
-        res.json(simpleList);
+        let nextCursor = null;
+        if (items.length === limit) {
+            nextCursor = items[items.length - 1].id;
+        }
+
+        res.json({
+            items: simpleList,
+            nextCursor
+        });
     });
 
     router.get('/public/ranking', (req, res) => {

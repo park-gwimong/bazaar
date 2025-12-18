@@ -82,7 +82,9 @@ module.exports = (db) => {
             return insertMany(items);
         },
         getItems: () => {
-            // We want item list + info about LAST closed auction (winner/price)
+            // Legacy support if needed, or just return first page? 
+            // Only used by admin mostly, so keep all or default? 
+            // Admin logic uses this. Let's keep it as "get ALL" for admin use.
             const items = db.prepare("SELECT * FROM items ORDER BY id DESC").all();
             const populated = items.map(item => {
                 const lastAuction = db.prepare(`
@@ -94,6 +96,34 @@ module.exports = (db) => {
                  `).get(item.id);
                 return { ...item, lastAuction };
             });
+            return populated;
+        },
+        getItemsPaginated: (cursor, limit = 10) => {
+            let queryStr = "SELECT * FROM items";
+            const params = [];
+
+            if (cursor) {
+                queryStr += " WHERE id < ?";
+                params.push(cursor);
+            }
+
+            queryStr += " ORDER BY id DESC LIMIT ?";
+            params.push(limit);
+
+            const items = db.prepare(queryStr).all(...params);
+
+            // Populate lastAuction info (same logic as getItems)
+            const populated = items.map(item => {
+                const lastAuction = db.prepare(`
+                     SELECT a.*, u.name as winner_name 
+                     FROM auctions a 
+                     LEFT JOIN users u ON a.winner_user_id = u.id
+                     WHERE a.item_id = ? AND a.status = 'CLOSED' 
+                     ORDER BY a.end_time DESC LIMIT 1
+                 `).get(item.id);
+                return { ...item, lastAuction };
+            });
+
             return populated;
         },
         getItem: (id) => {

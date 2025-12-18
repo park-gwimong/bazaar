@@ -3,23 +3,22 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
 import DroneBackground from './DroneBackground';
+import useInfiniteScroll from '../hooks/useInfiniteScroll';
+import ScrollToTopButton from './ScrollToTopButton';
 
 export default function LandingPage({ bazaarStatus, onEnter }) {
     const [startTime, setStartTime] = useState(null);
     const [timeLeft, setTimeLeft] = useState('');
     const [name, setName] = useState('');
     const [error, setError] = useState('');
-    const [items, setItems] = useState([]);
-    const [loadingItems, setLoadingItems] = useState(true);
+
+    // Infinite Scroll Hook
+    const { items, loading: loadingItems, error: itemsError, hasMore, lastItemElementRef } = useInfiniteScroll('/api/public/items');
 
     useEffect(() => {
         axios.get('/api/public/state').then(res => {
             setStartTime(new Date(res.data.startTime));
         });
-        axios.get('/api/public/items')
-            .then(res => setItems(res.data))
-            .catch(err => console.error(err))
-            .finally(() => setLoadingItems(false));
     }, []);
 
     useEffect(() => {
@@ -115,13 +114,7 @@ export default function LandingPage({ bazaarStatus, onEnter }) {
                         <div className="h-px bg-gradient-to-r from-transparent via-neutral-700 to-transparent flex-1"></div>
                     </div>
 
-                    {loadingItems ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
-                            {[1, 2, 3].map(i => (
-                                <div key={i} className="h-24 bg-neutral-800/50 rounded-xl border border-neutral-700"></div>
-                            ))}
-                        </div>
-                    ) : items.length === 0 ? (
+                    {items.length === 0 && !loadingItems ? (
                         <p className="text-center text-gray-500 py-10">등록된 물품이 없습니다.</p>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
@@ -130,7 +123,7 @@ export default function LandingPage({ bazaarStatus, onEnter }) {
                                     key={item.id}
                                     initial={{ opacity: 0, scale: 0.9 }}
                                     animate={{ opacity: 1, scale: 1 }}
-                                    transition={{ delay: 0.1 * idx }}
+                                    transition={{ delay: 0.1 * (idx % 10) }} // Optimized delay for infinite scroll
                                     className="bg-neutral-800/30 backdrop-blur-sm border border-white/5 rounded-xl p-5 hover:bg-neutral-800/50 transition-colors cursor-default select-none group relative overflow-hidden"
                                 >
                                     <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-primary/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -146,6 +139,21 @@ export default function LandingPage({ bazaarStatus, onEnter }) {
                             ))}
                         </div>
                     )}
+
+                    {/* Sentinel & Loading State */}
+                    <div ref={lastItemElementRef} className="h-10 mt-4 flex justify-center items-center">
+                        {loadingItems && (
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        )}
+                        {!hasMore && items.length > 0 && (
+                            <p className="text-gray-500 text-sm">모든 물품을 불러왔습니다.</p>
+                        )}
+                        {itemsError && (
+                            <p className="text-red-500 text-sm">물품 로딩 실패</p>
+                        )}
+                    </div>
+
+                    <ScrollToTopButton />
                 </motion.div>
             </div>
         </div>
