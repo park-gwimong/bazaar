@@ -16,7 +16,16 @@ export default function AdminPage({ socket, onLogout }) {
             setBazaarStatus(res.data.bazaarStatus);
             setStartTime(res.data.startTime ? res.data.startTime.slice(0, 16) : '');
         });
-    }, []);
+
+        const onStateUpdate = (data) => {
+            if (data.bazaarStatus) {
+                setBazaarStatus(data.bazaarStatus);
+                fetchItems();
+            }
+        };
+        socket.on('state:update', onStateUpdate);
+        return () => socket.off('state:update', onStateUpdate);
+    }, [socket]);
 
     const fetchItems = () => axios.get('/api/admin/items').then(res => setItems(res.data));
 
@@ -30,6 +39,11 @@ export default function AdminPage({ socket, onLogout }) {
     const startAuction = async (itemId) => {
         await axios.post('/api/admin/auction/start', { itemId });
         fetchItems(); // Status update
+    };
+
+    const standbyAuction = async (itemId) => {
+        await axios.post('/api/admin/auction/standby', { itemId });
+        alert('Item is on Standby (Preview Mode)');
     };
 
     const closeAuction = async (itemId) => {
@@ -56,7 +70,7 @@ export default function AdminPage({ socket, onLogout }) {
                 <h1 className="text-xl font-bold text-gray-800">Admin</h1>
                 <div className="flex gap-4 items-center">
                     <span className={`px-2 py-1 rounded text-xs font-bold ${bazaarStatus === 'LIVE' ? 'bg-red-500 text-white' :
-                            bazaarStatus === 'ENDED' ? 'bg-gray-800 text-white' : 'bg-green-500 text-white'
+                        bazaarStatus === 'ENDED' ? 'bg-gray-800 text-white' : 'bg-green-500 text-white'
                         }`}>
                         {bazaarStatus}
                     </span>
@@ -196,7 +210,7 @@ export default function AdminPage({ socket, onLogout }) {
                                                         ) : '-'}
                                                     </td>
                                                     <td className="px-4">
-                                                        <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} />
+                                                        <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} onStandby={() => standbyAuction(item.id)} />
                                                     </td>
                                                 </tr>
                                             ))}
@@ -231,7 +245,7 @@ export default function AdminPage({ socket, onLogout }) {
                                             </div>
 
                                             <div className="pt-2 border-t">
-                                                <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} fullWidth />
+                                                <Actions item={item} onStart={() => startAuction(item.id)} onClose={() => closeAuction(item.id)} onStandby={() => standbyAuction(item.id)} fullWidth />
                                             </div>
                                         </div>
                                     ))}
@@ -251,12 +265,19 @@ function Badge({ status }) {
     return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status}</span>;
 }
 
-function Actions({ item, onStart, onClose, fullWidth }) {
-    const btnClass = `font-bold py-2 px-4 rounded text-sm ${fullWidth ? 'w-full' : ''}`;
+function Actions({ item, onStart, onClose, onStandby, fullWidth }) {
+    const btnClass = `font-bold py-2 px-4 rounded text-sm flex-1`;
     if (item.status === 'RUNNING') {
-        return <button onClick={onClose} className={`${btnClass} bg-red-500 text-white hover:bg-red-600`}>Stop Auction</button>
+        return <button onClick={onClose} className={`${btnClass} w-full bg-red-500 text-white hover:bg-red-600`}>Stop Auction</button>
     }
-    return <button onClick={onStart} className={`${btnClass} bg-blue-100 text-blue-700 hover:bg-blue-200`}>
-        {item.lastAuction ? 'Re-Start Auction' : 'Start Auction'}
-    </button>
+    return (
+        <div className={`flex gap-2 ${fullWidth ? 'w-full' : ''}`}>
+            <button onClick={onStandby} className={`${btnClass} bg-yellow-100 text-yellow-700 hover:bg-yellow-200`}>
+                Standby
+            </button>
+            <button onClick={onStart} className={`${btnClass} bg-blue-100 text-blue-700 hover:bg-blue-200`}>
+                {item.lastAuction ? 'Re-Start' : 'Start'}
+            </button>
+        </div>
+    );
 }

@@ -39,6 +39,8 @@ module.exports = (DataModel, io) => {
             };
         }
 
+        const standbyItem = DataModel.getStandbyItem();
+
         // Current User Info
         let currentUser = null;
         if (req.session.userId) {
@@ -49,6 +51,7 @@ module.exports = (DataModel, io) => {
             bazaarStatus,
             startTime,
             activeAuction: auctionData,
+            standbyItem,
             currentUser
         });
     });
@@ -154,6 +157,16 @@ module.exports = (DataModel, io) => {
     });
 
     // Auction Control V2
+    router.post('/admin/auction/standby', (req, res) => {
+        const { itemId } = req.body;
+
+        DataModel.setStandbyItem(itemId);
+        const itemInfo = DataModel.getItem(itemId);
+
+        io.emit('auction:standby', { item: itemInfo });
+        res.json({ success: true });
+    });
+
     router.post('/admin/auction/start', (req, res) => {
         const { itemId } = req.body;
 

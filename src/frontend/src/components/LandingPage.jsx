@@ -49,18 +49,18 @@ export default function LandingPage({ bazaarStatus, onEnter }) {
             <motion.h1
                 initial={{ opacity: 0, y: -50 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="text-4xl md:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-orange-500 mb-8 text-center"
+                className="text-3xl md:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-orange-500 mb-8 text-center"
             >
-                2025 연말 자선 바자회
+                2025 파블로항공 제1연구소 연말 자선 바자회
             </motion.h1>
 
             <div className="bg-neutral-800/50 backdrop-blur-md p-8 rounded-2xl border border-neutral-700 shadow-xl w-full max-w-md text-center">
-                <p className="text-gray-400 mb-6">모든 수익금은 **세이브더칠드런**에 기부됩니다</p>
+                <p className="text-gray-300 mb-6">모든 수익금은 *세이브더칠드런*에 기부됩니다</p>
 
                 {bazaarStatus === 'SCHEDULED' && (
                     <div className="mb-8">
                         <p className="text-sm text-gray-500 uppercase tracking-widest mb-2">시작까지</p>
-                        <div className="text-5xl font-mono font-bold text-white tracking-tighter">
+                        <div className="text-4xl font-mono font-bold text-white tracking-tighter">
                             {timeLeft}
                         </div>
                     </div>

@@ -16,12 +16,22 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
     const [newName, setNewName] = useState(user.name);
     const [myHistory, setMyHistory] = useState([]);
 
+    const [standbyItem, setStandbyItem] = useState(null);
+
     useEffect(() => {
         fetchState();
+
+        socket.on('auction:standby', ({ item }) => {
+            setActiveAuction(null);
+            setStandbyItem(item);
+            setBids([]);
+            setError('');
+        });
 
         socket.on('auction:start', ({ item }) => {
             // item in V2 includes auction info
             setActiveAuction(item); // this 'item' is the ActiveAuction object from routes.js
+            setStandbyItem(null);
             setBids([]);
             setLastBidder(null);
             setError('');
@@ -47,6 +57,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
             socket.off('auction:start');
             socket.off('auction:end');
             socket.off('bid:update');
+            socket.off('auction:standby');
         };
     }, [socket, user]);
 
@@ -60,6 +71,9 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                     if (data.activeAuction.highestBid) {
                         setLastBidder(data.activeAuction.highestBid.userName);
                     }
+                }
+                if (data.standbyItem) {
+                    setStandbyItem(data.standbyItem);
                 }
             });
     };
@@ -108,7 +122,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
     // --- RENDER ---
 
     return (
-        <div className="min-h-screen bg-neutral-900 text-white flex flex-col md:flex-row relative">
+        <div className="min-h-screen bg-neutral-900 text-white flex flex-col md:flex-row relative pb-24 md:pb-0">
 
             {/* HEADER / PROFILE BUTTON */}
             <div className="absolute top-4 right-4 z-50">
@@ -116,6 +130,8 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                     <span>👤 {user.name}</span>
                 </button>
             </div>
+
+
 
             {/* PROFILE MODAL */}
             <AnimatePresence>
@@ -179,6 +195,12 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                                 <p className="text-gray-300 text-sm uppercase">낙찰가</p>
                                 <p className="text-4xl font-mono">{activeAuction.final_price?.toLocaleString()} 원</p>
                             </div>
+                            {/* Non-winner feedback */}
+                            {activeAuction.winner.id !== user.id && (
+                                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 text-gray-400 bg-neutral-800/50 p-3 rounded-lg inline-block border border-neutral-700">
+                                    😅 아쉽네요! 이번엔 낙찰받지 못했습니다. <br />다음 기회를 노려보세요!
+                                </motion.div>
+                            )}
                         </motion.div>
                     ) : (
                         <div className="flex flex-col items-center">
@@ -186,7 +208,16 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                                 <div className="absolute inset-0 border-4 border-neutral-700 rounded-full"></div>
                                 <div className="absolute inset-0 border-4 border-primary rounded-full border-t-transparent animate-spin"></div>
                             </div>
-                            <p className="text-xl text-gray-400 animate-pulse">다음 경매를 준비중입니다...</p>
+                            <p className="text-xl text-gray-400 animate-pulse mb-6">다음 경매를 준비중입니다...</p>
+
+                            {standbyItem && (
+                                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-neutral-800 p-6 rounded-xl border border-neutral-700 max-w-sm w-full">
+                                    <p className="text-gray-500 text-sm uppercase font-bold mb-1">Coming Next</p>
+                                    <h2 className="text-2xl font-bold text-white mb-1">{standbyItem.title}</h2>
+                                    <p className="text-primary">{standbyItem.provider}</p>
+                                    <p className="text-gray-400 text-sm mt-4">시작가: {standbyItem.start_price?.toLocaleString()} 원</p>
+                                </motion.div>
+                            )}
                         </div>
                     )}
                 </div>
@@ -194,7 +225,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                 // ACTIVE AUCTION
                 <>
                     {/* LEFT: Item Info */}
-                    <div className="flex-1 p-6 md:p-12 flex flex-col justify-center items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800">
+                    <div className="flex-none w-full md:flex-1 p-6 md:p-12 flex flex-col justify-center items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800">
                         <span className="bg-red-500/20 text-red-500 px-3 py-1 rounded-full text-xs font-bold tracking-wider mb-4 animate-pulse">
                             ● 진행중
                         </span>
@@ -209,8 +240,8 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                             {lastBidder && <p className="text-primary font-medium">최고 입찰자: {lastBidder}</p>}
                         </div>
 
-                        <form onSubmit={placeBid} className="w-full max-w-sm space-y-3">
-                            <div className="flex gap-2">
+                        <form onSubmit={placeBid} className="w-full max-w-sm">
+                            <div className="flex flex-col md:flex-row gap-2">
                                 <input
                                     type="number"
                                     placeholder="금액 입력"
@@ -220,19 +251,19 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus }) {
                                 />
                                 <button
                                     type="submit"
-                                    className="bg-primary hover:bg-red-600 text-white font-bold px-6 py-3 rounded-lg transition-transform transform active:scale-95"
+                                    className="bg-primary hover:bg-red-600 text-white font-bold px-6 py-3 rounded-lg transition-transform transform active:scale-95 h-14 md:h-auto"
                                 >
                                     입찰하기
                                 </button>
                             </div>
-                            {error && <p className="text-red-500 text-sm font-medium">{error}</p>}
+                            {error && <p className="text-red-500 text-sm font-medium mt-2">{error}</p>}
                         </form>
                     </div>
 
                     {/* RIGHT: Live Feed */}
-                    <div className="flex-1 md:max-w-md bg-neutral-950 p-6 overflow-hidden flex flex-col h-[50vh] md:h-auto">
+                    <div className="w-full md:flex-1 bg-neutral-950 p-6 flex flex-col md:h-screen md:overflow-hidden">
                         <h3 className="text-gray-400 font-bold uppercase tracking-widest text-sm mb-4">실시간 입찰 현황</h3>
-                        <div className="flex-1 overflow-y-auto space-y-3 pr-2 scrollbar-hide">
+                        <div className="flex-1 space-y-3 pr-2 scrollbar-hide flex flex-col md:overflow-y-auto">
                             <AnimatePresence>
                                 {bids.map((bid, i) => (
                                     <motion.div

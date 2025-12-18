@@ -40,12 +40,15 @@ module.exports = (db) => {
         },
         getUserHistory: (userId) => {
             // Get auctions where this user is the winner
-            // Join with items to get title
+            // FILTER: Only show the LATEST closed auction for each item.
+            // If an item is re-auctioned, previous wins are voided in this view.
             return db.prepare(`
                 SELECT a.*, i.title, i.provider 
                 FROM auctions a
                 JOIN items i ON a.item_id = i.id
-                WHERE a.winner_user_id = ? AND a.status = 'CLOSED'
+                WHERE a.winner_user_id = ? 
+                AND a.status = 'CLOSED'
+                AND a.id IN (SELECT MAX(id) FROM auctions GROUP BY item_id)
                 ORDER BY a.end_time DESC
             `).all(userId);
         },
@@ -57,7 +60,6 @@ module.exports = (db) => {
         },
         getItems: () => {
             // We want item list + info about LAST closed auction (winner/price)
-            // This is a bit complex in SQLite. We can fetch items and then map.
             const items = db.prepare("SELECT * FROM items ORDER BY id DESC").all();
             const populated = items.map(item => {
                 const lastAuction = db.prepare(`
@@ -84,10 +86,23 @@ module.exports = (db) => {
             // 2. Create new Auction
             const res = db.prepare("INSERT INTO auctions (item_id, status) VALUES (?, 'RUNNING')").run(itemId);
 
-            // 3. Update Item status cache (optional but good for UI consistency)
+            // 3. Update Item status cache
             db.prepare("UPDATE items SET status = 'RUNNING' WHERE id = ?").run(itemId);
 
+            // 4. Clear Standby
+            db.prepare("DELETE FROM config WHERE key = 'STANDBY_ITEM_ID'").run();
+
             return db.prepare("SELECT * FROM auctions WHERE id = ?").get(res.lastInsertRowid);
+        },
+
+        setStandbyItem: (itemId) => {
+            db.prepare("INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)").run('STANDBY_ITEM_ID', itemId);
+        },
+
+        getStandbyItem: () => {
+            const row = db.prepare("SELECT value FROM config WHERE key = 'STANDBY_ITEM_ID'").get();
+            if (!row) return null;
+            return db.prepare("SELECT * FROM items WHERE id = ?").get(row.value);
         },
 
         closeAuction: (auctionId) => {
@@ -104,7 +119,9 @@ module.exports = (db) => {
 
             // Update item cache
             const auction = db.prepare("SELECT * FROM auctions WHERE id = ?").get(auctionId);
-            db.prepare("UPDATE items SET status = 'CLOSED' WHERE id = ?").run(auction.item_id);
+            if (auction) {
+                db.prepare("UPDATE items SET status = 'CLOSED' WHERE id = ?").run(auction.item_id);
+            }
 
             // Return full info
             if (winnerId) {
@@ -116,8 +133,17 @@ module.exports = (db) => {
 
         shutdownAllAuctions: () => {
             // For "End Bazaar" or "Reset"
+            // 1. Identify running items to close them
+            // const runningItems = db.prepare("SELECT item_id FROM auctions WHERE status = 'RUNNING'").all();
+
+            // 2. Close Auctions
             db.prepare("UPDATE auctions SET status = 'CLOSED', end_time = CURRENT_TIMESTAMP WHERE status = 'RUNNING'").run();
+
+            // 3. Close Item Statuses (Reset to CLOSED or NONE? CLOSED is safer)
             db.prepare("UPDATE items SET status = 'CLOSED' WHERE status = 'RUNNING'").run();
+
+            // 4. Clear Standby
+            db.prepare("DELETE FROM config WHERE key = 'STANDBY_ITEM_ID'").run();
         },
 
         getActiveAuction: () => {
