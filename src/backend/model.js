@@ -54,9 +54,16 @@ module.exports = (db) => {
         },
 
         // --- Items ---
-        createItem: (title, startPrice, provider) => {
-            return db.prepare("INSERT INTO items (title, start_price, provider) VALUES (?, ?, ?)")
-                .run(title, startPrice, provider);
+        createItem: (title, startPrice, provider, category) => {
+            // Ensure table has category column (Auto-migration for dev)
+            try {
+                db.prepare("ALTER TABLE items ADD COLUMN category TEXT").run();
+            } catch (e) {
+                // Ignore if exists
+            }
+
+            return db.prepare("INSERT INTO items (title, start_price, provider, category) VALUES (?, ?, ?, ?)")
+                .run(title, startPrice, provider, category || null);
         },
         getItems: () => {
             // We want item list + info about LAST closed auction (winner/price)
@@ -94,7 +101,7 @@ module.exports = (db) => {
             deleteTransaction(itemId);
             return { success: true };
         },
-        updateItem: (id, { title, startPrice, provider }) => {
+        updateItem: (id, { title, startPrice, provider, category }) => {
             const item = db.prepare("SELECT * FROM items WHERE id = ?").get(id);
             if (!item) return { success: false, error: 'Item not found' };
 
@@ -112,9 +119,10 @@ module.exports = (db) => {
             const newTitle = title || item.title;
             const newPrice = startPrice !== undefined ? startPrice : item.start_price;
             const newProvider = provider || item.provider;
+            const newCategory = category !== undefined ? category : item.category;
 
-            db.prepare("UPDATE items SET title = ?, start_price = ?, provider = ? WHERE id = ?")
-                .run(newTitle, newPrice, newProvider, id);
+            db.prepare("UPDATE items SET title = ?, start_price = ?, provider = ?, category = ? WHERE id = ?")
+                .run(newTitle, newPrice, newProvider, newCategory, id);
 
             return { success: true };
         },
@@ -192,7 +200,7 @@ module.exports = (db) => {
             // Find one running auction
             // Assuming only 1 global auction running allowed
             const auction = db.prepare(`
-                SELECT a.*, i.title, i.start_price, i.provider 
+                SELECT a.*, i.title, i.start_price, i.provider, i.category 
                 FROM auctions a
                 JOIN items i ON a.item_id = i.id
                 WHERE a.status = 'RUNNING' 

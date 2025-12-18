@@ -303,6 +303,9 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-neutral-800 p-6 rounded-xl border border-neutral-700 max-w-sm w-full">
                                     <p className="text-gray-500 text-sm uppercase font-bold mb-1">Coming Next</p>
                                     <h2 className="text-2xl font-bold text-white mb-1">{standbyItem.title}</h2>
+                                    <div className="mb-2">
+                                        <span className="text-xs bg-white/10 text-gray-400 px-2 py-0.5 rounded-full">{standbyItem.category || '미분류'}</span>
+                                    </div>
                                     <p className="text-primary">{standbyItem.provider}</p>
                                     <p className="text-gray-400 text-sm mt-4">시작가: {standbyItem.start_price?.toLocaleString()} 원</p>
                                 </motion.div>
@@ -319,6 +322,9 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                             ● 진행중
                         </span>
                         <h1 className="text-4xl md:text-6xl font-bold mb-2 text-center md:text-left">{activeAuction.title}</h1>
+                        <div className="mb-4">
+                            <span className="text-sm bg-neutral-800 text-gray-400 px-3 py-1 rounded-full border border-neutral-700">{activeAuction.category || '미분류'}</span>
+                        </div>
                         <p className="text-gray-400 mb-8">기부자: {activeAuction.provider}</p>
 
                         <div className="bg-neutral-800 p-6 rounded-2xl w-full max-w-sm mb-8">

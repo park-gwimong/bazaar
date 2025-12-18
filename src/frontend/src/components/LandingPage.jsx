@@ -134,7 +134,10 @@ export default function LandingPage({ bazaarStatus, onEnter }) {
                                     className="bg-neutral-800/30 backdrop-blur-sm border border-white/5 rounded-xl p-5 hover:bg-neutral-800/50 transition-colors cursor-default select-none group relative overflow-hidden"
                                 >
                                     <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-primary/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                    <h3 className="font-bold text-lg text-white mb-2 truncate pr-2 group-hover:text-primary transition-colors">{item.title}</h3>
+                                    <h3 className="font-bold text-lg text-white mb-1 truncate pr-2 group-hover:text-primary transition-colors">{item.title}</h3>
+                                    <div className="mb-2">
+                                        <span className="text-xs bg-white/10 text-gray-400 px-2 py-0.5 rounded-full">{item.category || '미분류'}</span>
+                                    </div>
                                     <div className="flex items-center gap-2">
                                         <span className="text-xs text-xs font-bold bg-white/10 px-2 py-0.5 rounded text-gray-300">기부자</span>
                                         <p className="text-sm text-gray-400 truncate flex-1">{item.provider}</p>

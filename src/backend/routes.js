@@ -75,7 +75,8 @@ module.exports = (DataModel, io) => {
         const simpleList = allItems.slice(0, 12).map(item => ({
             id: item.id,
             title: item.title,
-            provider: item.provider
+            provider: item.provider,
+            category: item.category
         }));
 
         res.json(simpleList);
@@ -184,8 +185,8 @@ module.exports = (DataModel, io) => {
     });
 
     router.post('/admin/items', (req, res) => {
-        const { title, startPrice, provider } = req.body;
-        DataModel.createItem(title, startPrice, provider);
+        const { title, startPrice, provider, category } = req.body;
+        DataModel.createItem(title, startPrice, provider, category);
         res.json({ success: true });
     });
 
@@ -201,14 +202,14 @@ module.exports = (DataModel, io) => {
     });
 
     router.put('/admin/items/:id', requireAdminAuth, (req, res) => {
-        const { title, startPrice, provider } = req.body;
+        const { title, startPrice, provider, category } = req.body;
         // Basic validation
         if (!title || !provider || startPrice === undefined) {
             return res.status(400).json({ error: 'Missing fields' });
         }
 
         try {
-            const result = DataModel.updateItem(req.params.id, { title, startPrice, provider });
+            const result = DataModel.updateItem(req.params.id, { title, startPrice, provider, category });
             if (!result.success) {
                 return res.status(400).json({ error: result.error });
             }
@@ -250,7 +251,8 @@ module.exports = (DataModel, io) => {
             ...auction,
             title: itemInfo.title,
             start_price: itemInfo.start_price,
-            provider: itemInfo.provider
+            provider: itemInfo.provider,
+            category: itemInfo.category
         };
 
         // Broadcast

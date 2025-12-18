@@ -8,8 +8,8 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [users, setUsers] = useState([]); // User Stats
     const [searchTerm, setSearchTerm] = useState('');
     const [deleteModal, setDeleteModal] = useState({ show: false, item: null });
-    const [editModal, setEditModal] = useState({ show: false, item: null, title: '', startPrice: '', provider: '' });
-    const [newItem, setNewItem] = useState({ title: '', startPrice: '', provider: '' });
+    const [editModal, setEditModal] = useState({ show: false, item: null, title: '', startPrice: '', provider: '', category: '' });
+    const [newItem, setNewItem] = useState({ title: '', startPrice: '', provider: '', category: '' });
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [startTime, setStartTime] = useState('');
 
@@ -40,9 +40,14 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
 
     const handleCreateItem = async (e) => {
         e.preventDefault();
-        await axios.post('/api/admin/items', newItem);
-        setNewItem({ title: '', startPrice: '', provider: '' });
-        fetchItems();
+        try {
+            await axios.post('/api/admin/items', newItem);
+            setNewItem({ title: '', startPrice: '', provider: '', category: '' });
+            alert('Item Created');
+            fetchItems();
+        } catch (err) {
+            alert('Failed to create item');
+        }
     };
 
     const startAuction = async (itemId) => {
@@ -77,7 +82,8 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
             item: item,
             title: item.title,
             startPrice: item.start_price,
-            provider: item.provider
+            provider: item.provider,
+            category: item.category || ''
         });
     };
 
@@ -87,9 +93,10 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
             await axios.put(`/api/admin/items/${editModal.item.id}`, {
                 title: editModal.title,
                 startPrice: editModal.startPrice,
-                provider: editModal.provider
+                provider: editModal.provider,
+                category: editModal.category
             });
-            setEditModal({ show: false, item: null, title: '', startPrice: '', provider: '' });
+            setEditModal({ show: false, item: null, title: '', startPrice: '', provider: '', category: '' });
             fetchItems();
         } catch (err) {
             alert('Failed to update: ' + (err.response?.data?.error || 'Unknown'));
@@ -205,28 +212,36 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                             <div className="bg-white p-4 md:p-6 rounded shadow">
                                 <h2 className="text-lg font-bold mb-4">Register New Item</h2>
                                 <form onSubmit={handleCreateItem} className="flex flex-col md:flex-row gap-4">
-                                    <input
-                                        placeholder="Item Title"
-                                        className="border p-2 rounded flex-1"
-                                        value={newItem.title}
-                                        onChange={e => setNewItem({ ...newItem, title: e.target.value })}
-                                        required
-                                    />
+                                    <div className="flex-1">
+                                        <input
+                                            placeholder="Item Title"
+                                            className="border p-2 rounded w-full"
+                                            value={newItem.title}
+                                            onChange={e => setNewItem({ ...newItem, title: e.target.value })}
+                                            required
+                                        />
+                                    </div>
                                     <div className="flex gap-2">
                                         <input
                                             type="number"
                                             placeholder="Start Price"
-                                            className="border p-2 rounded w-1/2 md:w-32"
+                                            className="border p-2 rounded w-28 md:w-32"
                                             value={newItem.startPrice}
                                             onChange={e => setNewItem({ ...newItem, startPrice: e.target.value })}
                                             required
                                         />
                                         <input
                                             placeholder="Provider"
-                                            className="border p-2 rounded w-1/2 md:w-48"
+                                            className="border p-2 rounded w-32 md:w-40"
                                             value={newItem.provider}
                                             onChange={e => setNewItem({ ...newItem, provider: e.target.value })}
                                             required
+                                        />
+                                        <input
+                                            placeholder="Category"
+                                            className="border p-2 rounded w-32 md:w-40"
+                                            value={newItem.category}
+                                            onChange={e => setNewItem({ ...newItem, category: e.target.value })}
                                         />
                                     </div>
                                     <button className="bg-black text-white px-6 py-2 rounded font-bold">Add</button>
@@ -252,7 +267,10 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                 <tr key={item.id} className="border-b last:border-0 hover:bg-gray-50">
                                                     <td className="py-3 px-4">
                                                         <div className="font-bold">{item.title}</div>
-                                                        <div className="text-sm text-gray-500">Provider: {item.provider} | Start: {item.start_price.toLocaleString()}</div>
+                                                        <div className="text-sm text-gray-500">
+                                                            <span className="bg-gray-100 text-gray-600 px-1 rounded text-xs mr-2">{item.category || '미분류'}</span>
+                                                            Provider: {item.provider} | Start: {item.start_price.toLocaleString()}
+                                                        </div>
                                                     </td>
                                                     <td className="px-4">
                                                         <Badge status={item.status} />
@@ -431,6 +449,15 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                     />
                                 </div>
                                 <div>
+                                    <label className="block text-sm font-bold text-gray-700">Category</label>
+                                    <input
+                                        className="w-full border p-2 rounded"
+                                        value={editModal.category}
+                                        onChange={e => setEditModal({ ...editModal, category: e.target.value })}
+                                        placeholder="Ex: Electronics"
+                                    />
+                                </div>
+                                <div>
                                     <label className="block text-sm font-bold text-gray-700">Start Price</label>
                                     <input
                                         type="number"
@@ -447,7 +474,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                 <div className="flex gap-2 justify-end pt-2">
                                     <button
                                         type="button"
-                                        onClick={() => setEditModal({ show: false, item: null, title: '', startPrice: '', provider: '' })}
+                                        onClick={() => setEditModal({ show: false, item: null, title: '', startPrice: '', provider: '', category: '' })}
                                         className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 font-bold"
                                     >
                                         Cancel
