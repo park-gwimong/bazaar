@@ -65,6 +65,22 @@ module.exports = (DataModel, io) => {
         });
     });
 
+    router.get('/public/items', (req, res) => {
+        // Fetch all items
+        const allItems = DataModel.getItems();
+
+        // Map to simple structure for landing page
+        // We only need title and provider (donor name)
+        // Limit to 12 items for UI
+        const simpleList = allItems.slice(0, 12).map(item => ({
+            id: item.id,
+            title: item.title,
+            provider: item.provider
+        }));
+
+        res.json(simpleList);
+    });
+
     router.get('/public/ranking', (req, res) => {
         const ranking = DataModel.getUserRanking();
         // Maybe add ranking for current user specifically if logged in?
