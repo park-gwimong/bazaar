@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
+import DroneBackground from './DroneBackground';
 
 export default function LandingPage({ bazaarStatus, onEnter }) {
     const [startTime, setStartTime] = useState(null);
@@ -45,7 +46,8 @@ export default function LandingPage({ bazaarStatus, onEnter }) {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-neutral-900 via-neutral-800 to-black text-white flex flex-col items-center justify-center p-4">
+        <div className="min-h-screen bg-gradient-to-br from-neutral-900 via-neutral-800 to-black text-white flex flex-col items-center justify-center p-4 relative overflow-hidden">
+            <DroneBackground />
             <motion.h1
                 initial={{ opacity: 0, y: -50 }}
                 animate={{ opacity: 1, y: 0 }}

@@ -1,0 +1,8 @@
+<svg width="100" height="60" viewBox="0 0 100 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M10 30h80" stroke="#FFF" stroke-width="2"/>
+  <circle cx="10" cy="30" r="8" fill="#FFF" fill-opacity="0.2" stroke="#FFF"/>
+  <circle cx="90" cy="30" r="8" fill="#FFF" fill-opacity="0.2" stroke="#FFF"/>
+  <rect x="35" y="20" width="30" height="20" rx="5" fill="#FFF" fill-opacity="0.8"/>
+  <path d="M40 40l5 10h10l5-10" fill="none" stroke="#FFF" stroke-width="2"/>
+  <animateTransform attributeName="transform" type="translate" values="0 0; 0 -2; 0 0" dur="2s" repeatCount="indefinite"/>
+</svg>
