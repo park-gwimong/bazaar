@@ -5,6 +5,7 @@ import axios from 'axios';
 export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [activeTab, setActiveTab] = useState('BAZAAR'); // BAZAAR, ITEMS, USERS
     const [items, setItems] = useState([]);
+    const [runningItem, setRunningItem] = useState(null); // Track globally running auction
     const [users, setUsers] = useState([]); // User Stats
     const [searchTerm, setSearchTerm] = useState('');
     const [deleteModal, setDeleteModal] = useState({ show: false, item: null });
@@ -31,7 +32,10 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
         return () => socket.off('state:update', onStateUpdate);
     }, [socket]);
 
-    const fetchItems = () => axios.get('/api/admin/items').then(res => setItems(res.data));
+    const fetchItems = () => axios.get('/api/admin/items').then(res => {
+        setItems(res.data.items);
+        setRunningItem(res.data.runningItem || null);
+    });
     const fetchUsers = () => axios.get('/api/admin/users').then(res => setUsers(res.data));
 
     useEffect(() => {
@@ -361,6 +365,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                     <td className="px-4">
                                                         <Actions
                                                             item={item}
+                                                            runningItem={runningItem}
                                                             onStart={() => startAuction(item.id)}
                                                             onClose={() => closeAuction(item.id)}
                                                             onStandby={() => standbyAuction(item.id)}
@@ -403,6 +408,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                             <div className="pt-2 border-t">
                                                 <Actions
                                                     item={item}
+                                                    runningItem={runningItem}
                                                     onStart={() => startAuction(item.id)}
                                                     onClose={() => closeAuction(item.id)}
                                                     onStandby={() => standbyAuction(item.id)}
@@ -580,8 +586,13 @@ function Badge({ status }) {
     return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status || 'NONE'}</span>;
 }
 
-function Actions({ item, onStart, onClose, onStandby, onDelete, onEdit, fullWidth }) {
+function Actions({ item, runningItem, onStart, onClose, onStandby, onDelete, onEdit, fullWidth }) {
     const btnClass = `font-bold py-2 px-4 rounded text-sm flex-1`;
+
+    // Check if another auction is currently running (global constraint)
+    const anotherAuctionRunning = runningItem && runningItem.id !== item.id;
+
+    // This item is running - only show Stop button
     if (item.status === 'RUNNING') {
         return (
             <div className={`flex gap-2 ${fullWidth ? 'w-full' : ''}`}>
@@ -589,16 +600,43 @@ function Actions({ item, onStart, onClose, onStandby, onDelete, onEdit, fullWidt
             </div>
         )
     }
+
+    // Determine if Standby button should be disabled (when another auction is running)
+    const standbyDisabled = anotherAuctionRunning;
+    const standbyTitle = anotherAuctionRunning
+        ? `다른 경매가 진행 중입니다 (${runningItem.title})`
+        : (item.status === 'STANDBY' ? 'Standby 상태를 취소합니다' : '');
+
+    // Determine if Start should be disabled
+    const startDisabled = item.status !== 'STANDBY' || anotherAuctionRunning;
+    const startTitle = anotherAuctionRunning
+        ? `다른 경매가 진행 중입니다 (${runningItem.title})`
+        : (item.status !== 'STANDBY' ? 'Set to Standby first' : '');
+
+    // Standby button text (toggle: Standby <-> Cancel Standby)
+    const isStandby = item.status === 'STANDBY';
+    const standbyBtnText = isStandby ? '❌ Cancel Standby' : 'Standby';
+    const standbyBtnClass = isStandby
+        ? `${btnClass} bg-orange-100 text-orange-700 hover:bg-orange-200`
+        : `${btnClass} bg-yellow-100 text-yellow-700 hover:bg-yellow-200`;
+
     return (
         <div className={`flex gap-2 ${fullWidth ? 'w-full' : ''}`}>
-            <button onClick={onStandby} className={`${btnClass} bg-yellow-100 text-yellow-700 hover:bg-yellow-200`}>
-                Standby
+            <button
+                onClick={onStandby}
+                disabled={standbyDisabled}
+                className={standbyDisabled
+                    ? `${btnClass} bg-gray-100 text-gray-400 cursor-not-allowed`
+                    : standbyBtnClass}
+                title={standbyTitle}
+            >
+                {standbyBtnText}
             </button>
             <button
                 onClick={onStart}
-                disabled={item.status !== 'STANDBY'}
-                className={`${btnClass} ${item.status === 'STANDBY' ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
-                title={item.status !== 'STANDBY' ? "Set to Standby first" : ""}
+                disabled={startDisabled}
+                className={`${btnClass} ${!startDisabled ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+                title={startTitle}
             >
                 {item.lastAuction ? 'Re-Start' : 'Start'}
             </button>

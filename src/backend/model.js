@@ -176,6 +176,15 @@ module.exports = (db) => {
         // --- Auctions (V2 Control) ---
         // "Start Auction" now means creating a new Auction row
         startNewAuction: (itemId) => {
+            // --- Global RUNNING constraint ---
+            const runningItem = db.prepare("SELECT id, title FROM items WHERE status = 'RUNNING' AND id != ? LIMIT 1").get(itemId);
+            if (runningItem) {
+                const err = new Error(`Another auction is currently running. Stop it before starting another auction.`);
+                err.code = 'AUCTION_RUNNING';
+                err.runningItem = runningItem;
+                throw err;
+            }
+
             // Validator: Must be STANDBY
             const item = db.prepare("SELECT status FROM items WHERE id = ?").get(itemId);
             if (!item || item.status !== 'STANDBY') {
@@ -198,15 +207,44 @@ module.exports = (db) => {
         },
 
         setStandbyItem: (itemId) => {
-            db.transaction(() => {
-                // 1. Find existing STANDBY items
+            // --- Global RUNNING constraint ---
+            const runningItem = db.prepare("SELECT id, title FROM items WHERE status = 'RUNNING' LIMIT 1").get();
+            if (runningItem) {
+                const err = new Error(`Another auction is currently running. Stop it before setting another item to standby.`);
+                err.code = 'AUCTION_RUNNING';
+                err.runningItem = runningItem;
+                throw err;
+            }
+
+            // Check if item is already STANDBY (toggle OFF = cancel standby)
+            const currentItem = db.prepare("SELECT * FROM items WHERE id = ?").get(itemId);
+            if (!currentItem) {
+                throw new Error('Item not found');
+            }
+
+            if (currentItem.status === 'STANDBY') {
+                // --- CANCEL STANDBY: Revert to previous state ---
+                return db.transaction(() => {
+                    // Determine previous state based on auction history
+                    const hasHistory = db.prepare("SELECT 1 FROM auctions WHERE item_id = ? AND status = 'CLOSED' LIMIT 1").get(itemId);
+                    const previousStatus = hasHistory ? 'CLOSED' : null;
+
+                    db.prepare("UPDATE items SET status = ? WHERE id = ?").run(previousStatus, itemId);
+                    db.prepare("DELETE FROM config WHERE key = 'STANDBY_ITEM_ID' AND value = ?").run(String(itemId));
+
+                    return { cancelled: true, previousStatus };
+                })();
+            }
+
+            // --- SET NEW STANDBY ---
+            return db.transaction(() => {
+                // 1. Clear existing STANDBY items (revert them)
                 const existingItems = db.prepare("SELECT id FROM items WHERE status = 'STANDBY'").all();
 
                 for (const item of existingItems) {
-                    if (item.id == itemId) continue; // Skip if same (idempotent)
+                    if (item.id == itemId) continue; // Skip if same (shouldn't happen due to above check)
 
                     // Check if this item has any CLOSED auctions (meaning it was previously active)
-                    // If yes, revert to CLOSED. If no, it was just a new item, revert to NULL/Empty.
                     const hasHistory = db.prepare("SELECT 1 FROM auctions WHERE item_id = ? AND status = 'CLOSED' LIMIT 1").get(item.id);
                     const newStatus = hasHistory ? 'CLOSED' : null;
 
@@ -216,6 +254,8 @@ module.exports = (db) => {
                 // 2. Set new item to STANDBY
                 db.prepare("INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)").run('STANDBY_ITEM_ID', itemId);
                 db.prepare("UPDATE items SET status = 'STANDBY' WHERE id = ?").run(itemId);
+
+                return { cancelled: false };
             })();
         },
 
@@ -223,6 +263,17 @@ module.exports = (db) => {
             const row = db.prepare("SELECT value FROM config WHERE key = 'STANDBY_ITEM_ID'").get();
             if (!row) return null;
             return db.prepare("SELECT * FROM items WHERE id = ?").get(row.value);
+        },
+
+        // Check if any auction is currently running (for global lock)
+        hasRunningAuction: () => {
+            const running = db.prepare("SELECT id FROM items WHERE status = 'RUNNING' LIMIT 1").get();
+            return !!running;
+        },
+
+        // Get the running item (for constraint messages)
+        getRunningItem: () => {
+            return db.prepare("SELECT * FROM items WHERE status = 'RUNNING' LIMIT 1").get();
         },
 
         closeAuction: (auctionId) => {

@@ -188,7 +188,9 @@ module.exports = (DataModel, io) => {
     });
 
     router.get('/admin/items', (req, res) => {
-        res.json(DataModel.getItems()); // Returns items with lastAuction info
+        const items = DataModel.getItems(); // Returns items with lastAuction info
+        const runningItem = DataModel.getRunningItem(); // Get currently running item if any
+        res.json({ items, runningItem });
     });
 
     router.post('/admin/items', (req, res) => {
@@ -251,10 +253,29 @@ module.exports = (DataModel, io) => {
     router.post('/admin/auction/standby', (req, res) => {
         const { itemId } = req.body;
 
-        DataModel.setStandbyItem(itemId);
-        const itemInfo = DataModel.getItem(itemId); // Fetch updated info
-        io.emit('auction:standby', { item: itemInfo });
-        res.json({ success: true });
+        try {
+            const result = DataModel.setStandbyItem(itemId);
+            const itemInfo = DataModel.getItem(itemId); // Fetch updated info
+
+            if (result && result.cancelled) {
+                // Standby was cancelled (toggled off)
+                io.emit('auction:standby:cancel', { item: itemInfo });
+                res.json({ success: true, cancelled: true, item: itemInfo });
+            } else {
+                // Item set to standby
+                io.emit('auction:standby', { item: itemInfo });
+                res.json({ success: true, cancelled: false, item: itemInfo });
+            }
+        } catch (e) {
+            if (e.code === 'AUCTION_RUNNING') {
+                return res.status(409).json({
+                    error: e.message,
+                    code: 'AUCTION_RUNNING',
+                    runningItem: e.runningItem
+                });
+            }
+            return res.status(400).json({ error: e.message });
+        }
     });
 
     router.post('/admin/auction/start', requireAdminAuth, (req, res) => {

@@ -33,6 +33,11 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             setError('');
         });
 
+        // Listen for standby cancel - clear the standby item
+        socket.on('auction:standby:cancel', () => {
+            setStandbyItem(null);
+        });
+
         socket.on('auction:start', ({ item }) => {
             // item in V2 includes auction info
             setActiveAuction(item); // this 'item' is the ActiveAuction object from routes.js
@@ -72,6 +77,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             socket.off('auction:end');
             socket.off('bid:update');
             socket.off('auction:standby');
+            socket.off('auction:standby:cancel');
         };
     }, [socket, user, showRanking]);
 
