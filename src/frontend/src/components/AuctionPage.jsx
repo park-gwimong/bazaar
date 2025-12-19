@@ -574,7 +574,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                             animate={{ opacity: 1 }}
                                             className="text-primary font-medium"
                                         >
-                                            최고 입찰자: {lastBidder}
+                                            최고 입찰자: {lastBidder} {bids[0] && (bids[0].user_id === user.id || bids[0].userId === user.id) && '(나)'}
                                         </motion.p>
                                     )}
                                 </motion.div>
@@ -663,7 +663,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                             </div>
                                             <div>
                                                 <p className={`font-bold ${i === 0 ? 'text-white' : 'text-gray-300'}`}>
-                                                    {bid.userName}
+                                                    {bid.userName} {(bid.user_id === user.id || bid.userId === user.id) && '(나)'}
                                                     {i === 0 && <span className="ml-2 text-[10px] bg-primary text-white px-1.5 py-0.5 rounded-full animate-pulse">BEST</span>}
                                                 </p>
                                             </div>
