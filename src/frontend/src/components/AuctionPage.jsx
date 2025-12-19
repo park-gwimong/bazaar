@@ -544,42 +544,54 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                 <>
                     {/* LEFT: Item Info */}
                     <div className="flex-none w-full md:flex-1 p-6 md:p-12 flex flex-col justify-center items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800">
-                        <div className="flex items-center gap-4 mb-4">
-                            <span className="bg-red-500/20 text-red-500 px-3 py-1 rounded-full text-xs font-bold tracking-wider animate-pulse">
-                                ● 진행중
-                            </span>
-                            {remainingSeconds > 0 && (
-                                <motion.span
-                                    animate={remainingSeconds <= 5 ? {
-                                        scale: [1, 1.2, 1],
-                                        rotate: [0, -2, 2, -2, 2, 0],
-                                        backgroundColor: ['rgba(255,255,255,0.1)', 'rgba(239,68,68,0.4)', 'rgba(255,255,255,0.1)']
-                                    } : {}}
-                                    transition={remainingSeconds <= 5 ? {
-                                        duration: 0.5,
-                                        repeat: Infinity,
-                                        ease: "easeInOut"
-                                    } : {}}
-                                    className={`px-4 py-2 rounded-lg font-mono text-2xl font-bold border ${remainingSeconds <= 5 ? 'border-red-500 text-red-400 shadow-[0_0_15px_rgba(239,68,68,0.5)]' :
-                                        remainingSeconds <= 30 ? 'bg-red-500/30 text-red-400 animate-pulse border-red-500/50' :
-                                            'bg-white/10 text-white border-white/5'
-                                        }`}
-                                >
-                                    ⏱ {formatTime(remainingSeconds)}
-                                </motion.span>
-                            )}
-                            <AnimatePresence>
-                                {showExtensionHint && (
-                                    <motion.span
-                                        initial={{ opacity: 0, x: -20 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        exit={{ opacity: 0, scale: 0.5 }}
-                                        className="bg-primary text-white text-[10px] md:text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5"
+                        <div className="flex flex-col items-center md:items-start gap-3 mb-6 w-full">
+                            <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(239,68,68,0.1)]">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_5px_#ef4444]" />
+                                    진행중
+                                </div>
+                                {remainingSeconds > 0 && (
+                                    <motion.div
+                                        animate={remainingSeconds <= 5 ? {
+                                            scale: [1, 1.1, 1],
+                                            textShadow: [
+                                                "0 0 0px rgba(239,68,68,0)",
+                                                "0 0 10px rgba(239,68,68,0.5)",
+                                                "0 0 0px rgba(239,68,68,0)"
+                                            ]
+                                        } : {}}
+                                        transition={remainingSeconds <= 5 ? {
+                                            duration: 0.5,
+                                            repeat: Infinity,
+                                            ease: "easeInOut"
+                                        } : {}}
+                                        className={`font-mono text-3xl md:text-5xl font-black tracking-tighter ${remainingSeconds <= 5 ? 'text-red-500' :
+                                            remainingSeconds <= 30 ? 'text-red-400 opacity-90' : 'text-white'
+                                            }`}
                                     >
-                                        <span className="animate-bounce">⚡</span> 마감 임박 갱신! +5초 연장
-                                    </motion.span>
+                                        {formatTime(remainingSeconds)}
+                                    </motion.div>
                                 )}
-                            </AnimatePresence>
+                            </div>
+
+                            <div className="h-6 flex items-center">
+                                <AnimatePresence>
+                                    {showExtensionHint && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: -10, scale: 0.9 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, scale: 0.9 }}
+                                            className="bg-primary/20 backdrop-blur-sm text-primary text-[10px] md:text-xs font-bold px-3 py-1 rounded-lg border border-primary/30 flex items-center gap-1.5 shadow-lg shadow-primary/10"
+                                        >
+                                            <motion.span
+                                                animate={{ rotate: [0, 20, -20, 0] }}
+                                                transition={{ repeat: Infinity, duration: 1 }}
+                                            >⚡</motion.span>
+                                            마감 임박 갱신! +5초 연장됨
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
                         </div>
                         <h1 className="text-4xl md:text-6xl font-bold mb-2 text-center md:text-left">{activeAuction.title}</h1>
                         <div className="mb-4">
