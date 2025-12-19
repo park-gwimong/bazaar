@@ -18,8 +18,16 @@ module.exports = (io, DataModel) => {
                     auctionId,
                     amount,
                     userName: result.userName,
-                    userId
+                    userId,
+                    isExtended: result.isExtended
                 });
+
+                if (result.isExtended) {
+                    io.emit('auction:timer:update', {
+                        auctionId,
+                        ends_at: result.newEndsAt
+                    });
+                }
             } catch (err) {
                 socket.emit('error', { message: err.message });
             }

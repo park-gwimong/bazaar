@@ -58,6 +58,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
     // Timer state
     const [remainingSeconds, setRemainingSeconds] = useState(0);
     const [endsAt, setEndsAt] = useState(null);
+    const [showExtensionHint, setShowExtensionHint] = useState(false);
     const timerRef = useRef(null);
 
     // Bank account info
@@ -134,6 +135,11 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                 return sorted;
             });
             setLastBidder(newBid.userName);
+
+            if (newBid.isExtended) {
+                setShowExtensionHint(true);
+                setTimeout(() => setShowExtensionHint(false), 3000);
+            }
         });
 
         return () => {
@@ -543,11 +549,37 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                 ● 진행중
                             </span>
                             {remainingSeconds > 0 && (
-                                <span className={`px-4 py-2 rounded-lg font-mono text-2xl font-bold ${remainingSeconds <= 30 ? 'bg-red-500/30 text-red-400 animate-pulse' : 'bg-white/10 text-white'
-                                    }`}>
+                                <motion.span
+                                    animate={remainingSeconds <= 5 ? {
+                                        scale: [1, 1.2, 1],
+                                        rotate: [0, -2, 2, -2, 2, 0],
+                                        backgroundColor: ['rgba(255,255,255,0.1)', 'rgba(239,68,68,0.4)', 'rgba(255,255,255,0.1)']
+                                    } : {}}
+                                    transition={remainingSeconds <= 5 ? {
+                                        duration: 0.5,
+                                        repeat: Infinity,
+                                        ease: "easeInOut"
+                                    } : {}}
+                                    className={`px-4 py-2 rounded-lg font-mono text-2xl font-bold border ${remainingSeconds <= 5 ? 'border-red-500 text-red-400 shadow-[0_0_15px_rgba(239,68,68,0.5)]' :
+                                        remainingSeconds <= 30 ? 'bg-red-500/30 text-red-400 animate-pulse border-red-500/50' :
+                                            'bg-white/10 text-white border-white/5'
+                                        }`}
+                                >
                                     ⏱ {formatTime(remainingSeconds)}
-                                </span>
+                                </motion.span>
                             )}
+                            <AnimatePresence>
+                                {showExtensionHint && (
+                                    <motion.span
+                                        initial={{ opacity: 0, x: -20 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        exit={{ opacity: 0, scale: 0.5 }}
+                                        className="bg-primary text-white text-[10px] md:text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5"
+                                    >
+                                        <span className="animate-bounce">⚡</span> 마감 임박 갱신! +5초 연장
+                                    </motion.span>
+                                )}
+                            </AnimatePresence>
                         </div>
                         <h1 className="text-4xl md:text-6xl font-bold mb-2 text-center md:text-left">{activeAuction.title}</h1>
                         <div className="mb-4">

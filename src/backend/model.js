@@ -444,6 +444,24 @@ module.exports = (db) => {
                     .run(auctionId, userId, amount);
             }
 
+            // --- Auto-extension (LAST 5 SECONDS) ---
+            let isExtended = false;
+            let newEndsAt = auction.ends_at;
+
+            if (auction.ends_at) {
+                const now = new Date();
+                const endsAtDate = new Date(auction.ends_at);
+                const diffMs = endsAtDate - now;
+
+                if (diffMs > 0 && diffMs <= 5000) {
+                    // Extend by another 5 seconds from the current endsAt
+                    const extendedDate = new Date(endsAtDate.getTime() + 5000);
+                    newEndsAt = extendedDate.toISOString();
+                    db.prepare("UPDATE auctions SET ends_at = ? WHERE id = ?").run(newEndsAt, auctionId);
+                    isExtended = true;
+                }
+            }
+
             const user = db.prepare("SELECT name FROM users WHERE id = ?").get(userId);
 
             return {
@@ -451,7 +469,9 @@ module.exports = (db) => {
                 userId,
                 userName: user.name,
                 amount,
-                prevMax: currentMax
+                prevMax: currentMax,
+                isExtended,
+                newEndsAt
             };
         },
         getBids: (auctionId) => {
