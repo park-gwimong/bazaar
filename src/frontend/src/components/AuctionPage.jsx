@@ -15,6 +15,27 @@ const formatTime = (seconds) => {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 };
 
+// Robust Copy to Clipboard (Fallback for non-secure contexts)
+const copyToClipboard = (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+    } else {
+        // Fallback for HTTP or older browsers
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-999999px";
+        textArea.style.top = "-999999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        return new Promise((res, rej) => {
+            document.execCommand('copy') ? res() : rej();
+            textArea.remove();
+        });
+    }
+};
+
 export default function AuctionPage({ socket, user, setUser, bazaarStatus, totalDonation }) {
     const [activeAuction, setActiveAuction] = useState(null);
     const [bidAmount, setBidAmount] = useState('');
@@ -40,6 +61,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
 
     // Bank account info
     const [bankAccount, setBankAccount] = useState(null);
+    const [copied, setCopied] = useState(false);
 
     useEffect(() => {
         fetchState();
@@ -371,13 +393,19 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                                     <p className="text-gray-400 text-sm">{bankAccount.holder}</p>
                                                 </div>
                                                 <button
-                                                    onClick={() => {
-                                                        navigator.clipboard.writeText(`${bankAccount.bank} ${bankAccount.account} ${bankAccount.holder}`);
-                                                        alert('계좌 정보가 복사되었습니다!');
+                                                    onClick={async () => {
+                                                        try {
+                                                            await copyToClipboard(`${bankAccount.bank} ${bankAccount.account} ${bankAccount.holder}`);
+                                                            setCopied(true);
+                                                            setTimeout(() => setCopied(false), 2000);
+                                                        } catch (err) {
+                                                            alert('복사 실패하였습니다. 직접 입력해주세요.');
+                                                        }
                                                     }}
-                                                    className="bg-primary/20 text-primary hover:bg-primary/30 px-3 py-2 rounded-lg text-sm font-bold transition-colors"
+                                                    className={`px-3 py-2 rounded-lg text-sm font-bold transition-all duration-300 ${copied ? 'bg-green-500/20 text-green-500 border border-green-500/50' : 'bg-primary/20 text-primary hover:bg-primary/30'
+                                                        }`}
                                                 >
-                                                    📋 복사
+                                                    {copied ? '✅ 복사됨!' : '📋 복사'}
                                                 </button>
                                             </div>
                                         </div>
