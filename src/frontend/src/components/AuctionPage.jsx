@@ -92,14 +92,16 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             // V2 Update based on Unique Bids
             setBids(prev => {
                 // If this user already has a bid in the list, replace it
-                const exists = prev.find(b => b.userId === newBid.userId);
+                // Backend returns user_id, socket returns userId (consistency fix)
+                const targetId = newBid.user_id || newBid.userId;
+                const exists = prev.find(b => (b.user_id || b.userId) === targetId);
                 let updated;
                 if (exists) {
                     // Map and replace, then resort
-                    updated = prev.map(b => b.userId === newBid.userId ? newBid : b);
+                    updated = prev.map(b => (b.user_id || b.userId) === targetId ? { ...newBid, user_id: targetId } : b);
                 } else {
                     // Else add to top
-                    updated = [newBid, ...prev];
+                    updated = [{ ...newBid, user_id: targetId }, ...prev];
                 }
                 const sorted = updated.sort((a, b) => b.amount - a.amount);
                 // Auto-sync input with new highest
@@ -506,7 +508,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                             <AnimatePresence>
                                 {bids.map((bid, i) => (
                                     <motion.div
-                                        key={bid.id || `${bid.amount}-${i}`} // Use ID if available
+                                        key={bid.id || `${bid.amount}-${bid.user_id || bid.userId}`} // Use ID if available
                                         initial={{ opacity: 0, x: 20 }}
                                         animate={{ opacity: 1, x: 0 }}
                                         exit={{ opacity: 0 }}
