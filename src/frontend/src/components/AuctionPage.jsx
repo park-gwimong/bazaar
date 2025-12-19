@@ -400,19 +400,65 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                 // WAITING OR WINNER
                 <div className="w-full h-screen flex flex-col items-center justify-center p-6 text-center">
                     {activeAuction?.winner ? (
-                        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-                            <h1 className="text-3xl font-bold text-gold mb-2">낙찰!</h1>
-                            <h2 className="text-5xl font-extrabold mb-6">{activeAuction.title}</h2>
-                            <div className="bg-white/10 p-8 rounded-xl backdrop-blur-lg">
-                                <p className="text-gray-300 text-sm uppercase">낙찰자</p>
-                                <p className="text-3xl font-bold text-primary mb-4">{activeAuction.winner.name}</p>
-                                <p className="text-gray-300 text-sm uppercase">낙찰가</p>
-                                <p className="text-4xl font-mono">{activeAuction.final_price?.toLocaleString()} 원</p>
+                        <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+                            {activeAuction.winner.id === user.id ? (
+                                <div className="mb-6">
+                                    <motion.h1
+                                        animate={{ scale: [1, 1.1, 1] }}
+                                        transition={{ repeat: Infinity, duration: 2 }}
+                                        className="text-4xl md:text-5xl font-black text-gold mb-2 drop-shadow-[0_0_15px_rgba(255,215,0,0.5)]"
+                                    >
+                                        🎉 축하합니다! 🎉
+                                    </motion.h1>
+                                    <p className="text-xl font-bold text-white/80">경매에 최종 낙찰되셨습니다!</p>
+                                </div>
+                            ) : (
+                                <div className="mb-6">
+                                    <h1 className="text-3xl font-bold text-gray-400 mb-2">경매 종료</h1>
+                                    <p className="text-lg text-gray-500 italic">판매가 완료되었습니다.</p>
+                                </div>
+                            )}
+
+                            <h2 className="text-4xl md:text-6xl font-extrabold mb-8 text-white">{activeAuction.title}</h2>
+
+                            <div className={`
+                                relative p-8 md:p-12 rounded-2xl backdrop-blur-xl border-2 transition-all duration-500
+                                ${activeAuction.winner.id === user.id
+                                    ? 'bg-gold/10 border-gold shadow-[0_0_30px_rgba(255,215,0,0.2)] scale-105'
+                                    : 'bg-white/5 border-white/10 shadow-xl'
+                                }
+                            `}>
+                                {activeAuction.winner.id === user.id && (
+                                    <div className="absolute -top-4 -left-4 bg-gold text-black px-4 py-1 rounded-full font-black text-sm rotate-[-10deg] shadow-lg">
+                                        WINNER
+                                    </div>
+                                )}
+
+                                <div className="space-y-6">
+                                    <div>
+                                        <p className="text-gray-400 text-xs uppercase tracking-widest font-bold mb-1">최종 낙찰자</p>
+                                        <p className={`text-3xl md:text-4xl font-black ${activeAuction.winner.id === user.id ? 'text-gold' : 'text-primary'}`}>
+                                            {activeAuction.winner.name}
+                                        </p>
+                                    </div>
+                                    <div className="w-12 h-px bg-white/10 mx-auto"></div>
+                                    <div>
+                                        <p className="text-gray-400 text-xs uppercase tracking-widest font-bold mb-1">최종 낙찰가</p>
+                                        <p className="text-4xl md:text-5xl font-mono font-black text-white">
+                                            {activeAuction.final_price?.toLocaleString()} <span className="text-xl text-gray-500">원</span>
+                                        </p>
+                                    </div>
+                                </div>
                             </div>
-                            {/* Non-winner feedback */}
+
                             {activeAuction.winner.id !== user.id && (
-                                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 text-gray-400 bg-neutral-800/50 p-3 rounded-lg inline-block border border-neutral-700">
-                                    😅 아쉽네요! 이번엔 낙찰받지 못했습니다. <br />다음 기회를 노려보세요!
+                                <motion.div
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.5 }}
+                                    className="mt-8 text-gray-400 bg-neutral-800/50 px-6 py-3 rounded-full inline-block border border-neutral-700 text-sm md:text-base"
+                                >
+                                    😅 아쉽네요! 이번엔 낙찰받지 못했습니다. <br className="md:hidden" />다음 기회를 노려보세요!
                                 </motion.div>
                             )}
                         </motion.div>
