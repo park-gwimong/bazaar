@@ -38,6 +38,7 @@ const copyToClipboard = (text) => {
 
 export default function AuctionPage({ socket, user, setUser, bazaarStatus, totalDonation }) {
     const [activeAuction, setActiveAuction] = useState(null);
+    const activeAuctionRef = useRef(null);
     const [bidAmount, setBidAmount] = useState('');
     const [bids, setBids] = useState([]);
     const [error, setError] = useState('');
@@ -59,6 +60,8 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
     const [remainingSeconds, setRemainingSeconds] = useState(0);
     const [endsAt, setEndsAt] = useState(null);
     const [showExtensionHint, setShowExtensionHint] = useState(false);
+    const [priceDiff, setPriceDiff] = useState(0);
+    const [showDiff, setShowDiff] = useState(false);
     const timerRef = useRef(null);
 
     // Bank account info
@@ -84,6 +87,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
         socket.on('auction:start', ({ item }) => {
             // item in V2 includes auction info with ends_at
             setActiveAuction(item); // this 'item' is the ActiveAuction object from routes.js
+            activeAuctionRef.current = item;
             setStandbyItem(null);
             setBids([]);
             setLastBidder(null);
@@ -115,20 +119,26 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
         socket.on('bid:update', (newBid) => {
             // V2 Update based on Unique Bids
             setBids(prev => {
-                // If this user already has a bid in the list, replace it
-                // Backend returns user_id, socket returns userId (consistency fix)
                 const targetId = newBid.user_id || newBid.userId;
+
+                // Use Ref to avoid stale closure of activeAuction
+                const currentMax = prev.length > 0 ? prev[0].amount : (activeAuctionRef.current?.start_price || 0);
+
+                // If new bid is higher than current max, show diff
+                if (newBid.amount > currentMax) {
+                    setPriceDiff(newBid.amount - currentMax);
+                    setShowDiff(true);
+                    setTimeout(() => setShowDiff(false), 2000);
+                }
+
                 const exists = prev.find(b => (b.user_id || b.userId) === targetId);
                 let updated;
                 if (exists) {
-                    // Map and replace, then resort
                     updated = prev.map(b => (b.user_id || b.userId) === targetId ? { ...newBid, user_id: targetId } : b);
                 } else {
-                    // Else add to top
                     updated = [{ ...newBid, user_id: targetId }, ...prev];
                 }
                 const sorted = updated.sort((a, b) => b.amount - a.amount);
-                // Auto-sync input with new highest
                 if (sorted[0]) {
                     setBidAmount(String(sorted[0].amount));
                 }
@@ -599,27 +609,46 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                         </div>
                         <p className="text-gray-400 mb-8">기부자: {activeAuction.provider}</p>
 
-                        <div className="bg-neutral-800 p-6 rounded-2xl w-full max-w-sm mb-8 relative overflow-hidden">
-                            <AnimatePresence mode="wait">
+                        <div className="bg-neutral-800 p-6 rounded-3xl w-full max-w-sm mb-8 relative border border-neutral-700 shadow-2xl overflow-hidden">
+                            <AnimatePresence mode="popLayout">
                                 <motion.div
                                     key={bids[0]?.amount || activeAuction.start_price}
-                                    initial={{ y: 20, opacity: 0 }}
-                                    animate={{ y: 0, opacity: 1 }}
-                                    exit={{ y: -20, opacity: 0 }}
+                                    initial={{ y: 20, opacity: 0, scale: 0.9 }}
+                                    animate={{ y: 0, opacity: 1, scale: 1 }}
+                                    exit={{ y: -20, opacity: 0, scale: 0.9 }}
+                                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
                                     className="relative z-10"
                                 >
-                                    <p className="text-gray-500 text-sm mb-1">현재 최고가</p>
-                                    <div className="text-5xl font-mono font-bold text-white mb-2">
-                                        {(bids[0]?.amount || activeAuction.start_price)?.toLocaleString()} <span className="text-lg text-gray-500">원</span>
+                                    <div className="relative mb-1">
+                                        <p className="text-gray-500 text-xs font-bold uppercase tracking-wider">현재 최고가</p>
+                                        <AnimatePresence>
+                                            {showDiff && (
+                                                <motion.div
+                                                    initial={{ opacity: 0, y: 10, x: 0 }}
+                                                    animate={{ opacity: 1, y: 0, x: 0 }}
+                                                    exit={{ opacity: 0, y: -10 }}
+                                                    className="absolute -top-1 right-0 text-primary font-mono font-bold text-sm bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20 shadow-lg shadow-primary/5 backdrop-blur-sm z-20"
+                                                >
+                                                    +{priceDiff.toLocaleString()}
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
+                                    <div className="text-5xl md:text-6xl font-mono font-black text-white flex items-baseline gap-1">
+                                        {(bids[0]?.amount || activeAuction.start_price)?.toLocaleString()}
+                                        <span className="text-xl text-gray-500 font-bold">원</span>
                                     </div>
                                     {lastBidder && (
-                                        <motion.p
-                                            initial={{ opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            className="text-primary font-medium"
+                                        <motion.div
+                                            initial={{ opacity: 0, x: -10 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            className="mt-3 flex items-center gap-2"
                                         >
-                                            최고 입찰자: {lastBidder} {bids[0] && (bids[0].user_id === user.id || bids[0].userId === user.id) && '(나)'}
-                                        </motion.p>
+                                            <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                                            <p className="text-primary text-sm font-bold">
+                                                최고 입찰자: {lastBidder} {bids[0] && (bids[0].user_id === user.id || bids[0].userId === user.id) && '(나)'}
+                                            </p>
+                                        </motion.div>
                                     )}
                                 </motion.div>
                             </AnimatePresence>
