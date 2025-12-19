@@ -64,6 +64,8 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             setBids([]);
             setLastBidder(null);
             setError('');
+            // Auto-populate bid amount with start price
+            setBidAmount(String(item.start_price || 0));
             // Set timer if ends_at exists
             if (item.ends_at) {
                 setEndsAt(new Date(item.ends_at));
@@ -91,13 +93,20 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             setBids(prev => {
                 // If this user already has a bid in the list, replace it
                 const exists = prev.find(b => b.userId === newBid.userId);
+                let updated;
                 if (exists) {
                     // Map and replace, then resort
-                    const updated = prev.map(b => b.userId === newBid.userId ? newBid : b);
-                    return updated.sort((a, b) => b.amount - a.amount);
+                    updated = prev.map(b => b.userId === newBid.userId ? newBid : b);
+                } else {
+                    // Else add to top
+                    updated = [newBid, ...prev];
                 }
-                // Else add to top
-                return [newBid, ...prev];
+                const sorted = updated.sort((a, b) => b.amount - a.amount);
+                // Auto-sync input with new highest
+                if (sorted[0]) {
+                    setBidAmount(String(sorted[0].amount));
+                }
+                return sorted;
             });
             setLastBidder(newBid.userName);
         });
@@ -149,6 +158,9 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                     setBids(data.activeAuction.bids || []);
                     if (data.activeAuction.highestBid) {
                         setLastBidder(data.activeAuction.highestBid.userName);
+                        setBidAmount(String(data.activeAuction.highestBid.amount));
+                    } else if (data.activeAuction.item) {
+                        setBidAmount(String(data.activeAuction.item.start_price));
                     }
                     // Set timer from ends_at
                     if (data.activeAuction.item?.ends_at) {
@@ -176,6 +188,13 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
         setBidAmount(value);
     };
 
+    const quickIncBid = (delta) => {
+        const current = parseInt(bidAmount || '0');
+        let next = current + delta;
+        if (next > MAX_BID_AMOUNT) next = MAX_BID_AMOUNT;
+        setBidAmount(String(next));
+    };
+
     const placeBid = (e) => {
         e.preventDefault();
         if (!bidAmount || !activeAuction) return;
@@ -197,7 +216,6 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             amount: amount,
             userId: user.id
         });
-        setBidAmount('');
         setError('');
     };
 
@@ -448,6 +466,17 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                             {lastBidder && <p className="text-primary font-medium">최고 입찰자: {lastBidder}</p>}
                         </div>
 
+                        <div className="w-full max-w-sm mb-4 flex gap-2">
+                            {[100, 500, 1000].map(val => (
+                                <button
+                                    key={val}
+                                    onClick={() => quickIncBid(val)}
+                                    className="flex-1 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg py-2 text-sm font-bold transition-colors"
+                                >
+                                    +{val.toLocaleString()}
+                                </button>
+                            ))}
+                        </div>
                         <form onSubmit={placeBid} className="w-full max-w-sm">
                             <div className="flex flex-col md:flex-row gap-2">
                                 <input
