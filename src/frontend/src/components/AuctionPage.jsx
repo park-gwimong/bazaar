@@ -460,12 +460,40 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                         </div>
                         <p className="text-gray-400 mb-8">기부자: {activeAuction.provider}</p>
 
-                        <div className="bg-neutral-800 p-6 rounded-2xl w-full max-w-sm mb-8">
-                            <p className="text-gray-500 text-sm mb-1">현재 최고가</p>
-                            <div className="text-5xl font-mono font-bold text-white mb-2">
-                                {(bids[0]?.amount || activeAuction.start_price)?.toLocaleString()} <span className="text-lg text-gray-500">원</span>
-                            </div>
-                            {lastBidder && <p className="text-primary font-medium">최고 입찰자: {lastBidder}</p>}
+                        <div className="bg-neutral-800 p-6 rounded-2xl w-full max-w-sm mb-8 relative overflow-hidden">
+                            <AnimatePresence mode="wait">
+                                <motion.div
+                                    key={bids[0]?.amount || activeAuction.start_price}
+                                    initial={{ y: 20, opacity: 0 }}
+                                    animate={{ y: 0, opacity: 1 }}
+                                    exit={{ y: -20, opacity: 0 }}
+                                    className="relative z-10"
+                                >
+                                    <p className="text-gray-500 text-sm mb-1">현재 최고가</p>
+                                    <div className="text-5xl font-mono font-bold text-white mb-2">
+                                        {(bids[0]?.amount || activeAuction.start_price)?.toLocaleString()} <span className="text-lg text-gray-500">원</span>
+                                    </div>
+                                    {lastBidder && (
+                                        <motion.p
+                                            initial={{ opacity: 0 }}
+                                            animate={{ opacity: 1 }}
+                                            className="text-primary font-medium"
+                                        >
+                                            최고 입찰자: {lastBidder}
+                                        </motion.p>
+                                    )}
+                                </motion.div>
+                            </AnimatePresence>
+                            {/* Decorative background flash for new high bid */}
+                            <AnimatePresence>
+                                <motion.div
+                                    key={`flash-${bids[0]?.amount}`}
+                                    initial={{ opacity: 0.5, scale: 0 }}
+                                    animate={{ opacity: 0, scale: 2 }}
+                                    className="absolute inset-0 bg-primary/20 rounded-full"
+                                    style={{ pointerEvents: 'none' }}
+                                />
+                            </AnimatePresence>
                         </div>
 
                         <div className="w-full max-w-sm mb-4 flex gap-2">
@@ -509,20 +537,43 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                 {bids.map((bid, i) => (
                                     <motion.div
                                         key={bid.id || `${bid.amount}-${bid.user_id || bid.userId}`} // Use ID if available
-                                        initial={{ opacity: 0, x: 20 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        exit={{ opacity: 0 }}
-                                        className={`p-4 rounded-xl flex justify-between items-center ${i === 0 ? 'bg-primary/20 border border-primary/50' : 'bg-neutral-900 border border-neutral-800'}`}
+                                        layout
+                                        initial={{ opacity: 0, x: 30, scale: 0.9 }}
+                                        animate={{
+                                            opacity: 1,
+                                            x: 0,
+                                            scale: i === 0 ? [1, 1.05, 1] : 1,
+                                            boxShadow: i === 0 ? "0 0 20px rgba(255, 71, 71, 0.4)" : "none"
+                                        }}
+                                        exit={{ opacity: 0, scale: 0.8, x: -30 }}
+                                        transition={{
+                                            type: "spring",
+                                            stiffness: 500,
+                                            damping: 30,
+                                            scale: { duration: 0.3 }
+                                        }}
+                                        className={`p-4 rounded-xl flex justify-between items-center relative overflow-hidden ${i === 0 ? 'bg-primary/20 border-2 border-primary' : 'bg-neutral-900 border border-neutral-800'}`}
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${i === 0 ? 'bg-primary text-white' : 'bg-neutral-700 text-gray-300'}`}>
+                                        {i === 0 && (
+                                            <motion.div
+                                                initial={{ x: '-100%' }}
+                                                animate={{ x: '200%' }}
+                                                transition={{ repeat: Infinity, duration: 1.5, ease: "linear", repeatDelay: 1 }}
+                                                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent w-1/2 skew-x-12"
+                                            />
+                                        )}
+                                        <div className="flex items-center gap-3 relative z-10">
+                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${i === 0 ? 'bg-primary text-white shadow-lg shadow-primary/50' : 'bg-neutral-700 text-gray-300'}`}>
                                                 {bid.userName.charAt(0).toUpperCase()}
                                             </div>
                                             <div>
-                                                <p className={`font-bold ${i === 0 ? 'text-white' : 'text-gray-300'}`}>{bid.userName}</p>
+                                                <p className={`font-bold ${i === 0 ? 'text-white' : 'text-gray-300'}`}>
+                                                    {bid.userName}
+                                                    {i === 0 && <span className="ml-2 text-[10px] bg-primary text-white px-1.5 py-0.5 rounded-full animate-pulse">BEST</span>}
+                                                </p>
                                             </div>
                                         </div>
-                                        <div className="font-mono font-bold text-lg">
+                                        <div className={`font-mono font-bold text-lg relative z-10 ${i === 0 ? 'text-white scale-110' : 'text-gray-300'}`}>
                                             {bid.amount.toLocaleString()}
                                         </div>
                                     </motion.div>
