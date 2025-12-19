@@ -23,6 +23,10 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [startTime, setStartTime] = useState('');
 
+    // Bank account state
+    const [bankInfo, setBankInfo] = useState({ bank: '', account: '', holder: '' });
+    const [savingBank, setSavingBank] = useState(false);
+
     // Timer state
     const [remainingSeconds, setRemainingSeconds] = useState(0);
     const [endsAt, setEndsAt] = useState(null);
@@ -35,6 +39,9 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
         axios.get('/api/public/state').then(res => {
             setBazaarStatus(res.data.bazaarStatus);
             setStartTime(res.data.startTime ? res.data.startTime.slice(0, 16) : '');
+            if (res.data.bankAccount) {
+                setBankInfo(res.data.bankAccount);
+            }
         });
 
         const onStateUpdate = (data) => {
@@ -255,6 +262,19 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
         setBazaarStatus(state);
     };
 
+    const updateBankInfo = async (e) => {
+        e.preventDefault();
+        setSavingBank(true);
+        try {
+            await axios.post('/api/admin/config/bank', bankInfo);
+            alert('입금 계좌 정보가 업데이트되었습니다.');
+        } catch (err) {
+            alert('업데이트 실패: ' + (err.response?.data?.error || err.message));
+        } finally {
+            setSavingBank(false);
+        }
+    };
+
     return (
         <div className="min-h-screen bg-gray-100 text-gray-900 font-sans flex flex-col">
             {/* Header */}
@@ -342,6 +362,49 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                 >
                                     RESET
                                 </button>
+                            </div>
+
+                            <div className="pt-6 border-t">
+                                <h2 className="text-xl font-bold mb-4">입금 계좌 설정</h2>
+                                <form onSubmit={updateBankInfo} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium mb-1">은행명</label>
+                                        <input
+                                            className="border p-2 rounded w-full"
+                                            value={bankInfo.bank}
+                                            onChange={e => setBankInfo({ ...bankInfo, bank: e.target.value })}
+                                            placeholder="예: 하나은행"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium mb-1">계좌번호</label>
+                                        <input
+                                            className="border p-2 rounded w-full"
+                                            value={bankInfo.account}
+                                            onChange={e => setBankInfo({ ...bankInfo, account: e.target.value })}
+                                            placeholder="예: 123-456789-12345"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium mb-1">예금주</label>
+                                        <input
+                                            className="border p-2 rounded w-full"
+                                            value={bankInfo.holder}
+                                            onChange={e => setBankInfo({ ...bankInfo, holder: e.target.value })}
+                                            placeholder="예: 바자회운영"
+                                            required
+                                        />
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        disabled={savingBank}
+                                        className="w-full bg-black text-white py-2 rounded font-bold hover:bg-gray-800 disabled:bg-gray-400"
+                                    >
+                                        {savingBank ? '저장 중...' : '계좌 정보 저장'}
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     )}

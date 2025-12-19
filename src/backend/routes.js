@@ -55,11 +55,11 @@ module.exports = (DataModel, io) => {
             currentUser = DataModel.getUser(req.session.userId);
         }
 
-        // Bank account info from env
+        // Bank account info from DB (with env fallback)
         const bankAccount = {
-            bank: process.env.BANK_NAME || '하나은행',
-            account: process.env.BANK_ACCOUNT || '123-456789-12345',
-            holder: process.env.BANK_HOLDER || '바자회운영'
+            bank: DataModel.getConfig('BANK_NAME') || process.env.BANK_NAME || '하나은행',
+            account: DataModel.getConfig('BANK_ACCOUNT') || process.env.BANK_ACCOUNT || '123-456789-12345',
+            holder: DataModel.getConfig('BANK_HOLDER') || process.env.BANK_HOLDER || '바자회운영'
         };
 
         res.json({
@@ -185,6 +185,25 @@ module.exports = (DataModel, io) => {
         DataModel.setConfig('BAZAAR_STATUS', 'SCHEDULED');
         DataModel.shutdownAllAuctions(); // Ensure clean slate
         io.emit('state:update', { bazaarStatus: 'SCHEDULED' });
+        res.json({ success: true });
+    });
+
+    router.post('/admin/config/bazaar', requireAdminAuth, (req, res) => {
+        const { status, startTime } = req.body;
+        if (status) DataModel.setConfig('BAZAAR_STATUS', status);
+        if (startTime) DataModel.setConfig('BAZAAR_START_TIME', startTime);
+
+        broadcastState();
+        res.json({ success: true });
+    });
+
+    router.post('/admin/config/bank', requireAdminAuth, (req, res) => {
+        const { bank, account, holder } = req.body;
+        if (bank) DataModel.setConfig('BANK_NAME', bank);
+        if (account) DataModel.setConfig('BANK_ACCOUNT', account);
+        if (holder) DataModel.setConfig('BANK_HOLDER', holder);
+
+        broadcastState();
         res.json({ success: true });
     });
 
