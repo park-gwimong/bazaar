@@ -60,6 +60,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
         socket.on('auction:end', onAuctionUpdate);
         socket.on('auction:standby', onAuctionUpdate);
         socket.on('auction:standby:cancel', onAuctionUpdate);
+        socket.on('bid:update', onAuctionUpdate);
 
         return () => {
             socket.off('state:update', onStateUpdate);
@@ -67,6 +68,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
             socket.off('auction:end', onAuctionUpdate);
             socket.off('auction:standby', onAuctionUpdate);
             socket.off('auction:standby:cancel', onAuctionUpdate);
+            socket.off('bid:update', onAuctionUpdate);
         };
     }, [socket]);
 
@@ -496,8 +498,15 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                         <Badge status={item.status} />
                                                     </td>
                                                     <td className="px-4 text-sm">
-                                                        {item.lastAuction?.winner_name ? (
+                                                        {item.status === 'RUNNING' && item.currentHighestBid ? (
                                                             <div>
+                                                                <span className="text-[10px] font-bold text-red-500 uppercase block mb-0.5">Current Highest</span>
+                                                                <span className="font-bold text-blue-600">{item.currentHighestBid.userName}</span>
+                                                                <div className="text-gray-500">{item.currentHighestBid.amount?.toLocaleString()} ₩</div>
+                                                            </div>
+                                                        ) : item.lastAuction?.winner_name ? (
+                                                            <div>
+                                                                <span className="text-[10px] font-bold text-gray-400 uppercase block mb-0.5">Last Winner</span>
                                                                 <span className="font-bold text-blue-600">{item.lastAuction.winner_name}</span>
                                                                 <div className="text-gray-500">{item.lastAuction.final_price?.toLocaleString()} ₩</div>
                                                             </div>
@@ -540,13 +549,19 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                     <span className="text-gray-400">Start Price</span>
                                                     <div className="font-mono">{item.start_price.toLocaleString()}</div>
                                                 </div>
-                                                {item.lastAuction?.winner_name && (
+                                                {item.status === 'RUNNING' && item.currentHighestBid ? (
                                                     <div className="text-right">
-                                                        <span className="text-gray-400">Last Winner</span>
+                                                        <span className="text-[10px] font-bold text-red-500 uppercase block">Current Highest</span>
+                                                        <div className="font-bold text-blue-600">{item.currentHighestBid.userName}</div>
+                                                        <div className="font-mono">{item.currentHighestBid.amount?.toLocaleString()} ₩</div>
+                                                    </div>
+                                                ) : item.lastAuction?.winner_name ? (
+                                                    <div className="text-right">
+                                                        <span className="text-[10px] font-bold text-gray-400 uppercase block">Last Winner</span>
                                                         <div className="font-bold text-blue-600">{item.lastAuction.winner_name}</div>
                                                         <div className="font-mono">{item.lastAuction.final_price?.toLocaleString()} ₩</div>
                                                     </div>
-                                                )}
+                                                ) : null}
                                             </div>
 
                                             <div className="pt-2 border-t">

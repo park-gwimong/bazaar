@@ -97,14 +97,28 @@ module.exports = (db) => {
             // Admin logic uses this. Let's keep it as "get ALL" for admin use.
             const items = db.prepare("SELECT * FROM items ORDER BY id DESC").all();
             const populated = items.map(item => {
-                const lastAuction = db.prepare(`
+                // Requirement 1: Reset previous win info on Start/Re-Start
+                const lastAuction = (item.status === 'RUNNING') ? null : db.prepare(`
                      SELECT a.*, u.name as winner_name 
                      FROM auctions a 
                      LEFT JOIN users u ON a.winner_user_id = u.id
                      WHERE a.item_id = ? AND a.status = 'CLOSED' 
                      ORDER BY a.end_time DESC LIMIT 1
                  `).get(item.id);
-                return { ...item, lastAuction };
+
+                // Requirement 2: Real-time current highest bid for RUNNING items
+                let currentHighestBid = null;
+                if (item.status === 'RUNNING') {
+                    currentHighestBid = db.prepare(`
+                        SELECT b.*, u.name as userName 
+                        FROM bids b
+                        JOIN users u ON b.user_id = u.id
+                        WHERE b.auction_id = (SELECT id FROM auctions WHERE item_id = ? AND status = 'RUNNING' ORDER BY id DESC LIMIT 1)
+                        ORDER BY b.amount DESC LIMIT 1
+                    `).get(item.id);
+                }
+
+                return { ...item, lastAuction, currentHighestBid };
             });
             return populated;
         },
@@ -124,14 +138,28 @@ module.exports = (db) => {
 
             // Populate lastAuction info (same logic as getItems)
             const populated = items.map(item => {
-                const lastAuction = db.prepare(`
+                // Requirement 1: Reset previous win info on Start/Re-Start
+                const lastAuction = (item.status === 'RUNNING') ? null : db.prepare(`
                      SELECT a.*, u.name as winner_name 
                      FROM auctions a 
                      LEFT JOIN users u ON a.winner_user_id = u.id
                      WHERE a.item_id = ? AND a.status = 'CLOSED' 
                      ORDER BY a.end_time DESC LIMIT 1
                  `).get(item.id);
-                return { ...item, lastAuction };
+
+                // Requirement 2: Real-time current highest bid for RUNNING items
+                let currentHighestBid = null;
+                if (item.status === 'RUNNING') {
+                    currentHighestBid = db.prepare(`
+                        SELECT b.*, u.name as userName 
+                        FROM bids b
+                        JOIN users u ON b.user_id = u.id
+                        WHERE b.auction_id = (SELECT id FROM auctions WHERE item_id = ? AND status = 'RUNNING' ORDER BY id DESC LIMIT 1)
+                        ORDER BY b.amount DESC LIMIT 1
+                    `).get(item.id);
+                }
+
+                return { ...item, lastAuction, currentHighestBid };
             });
 
             return populated;
