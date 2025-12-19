@@ -555,6 +555,20 @@ module.exports = (db) => {
             `).all();
 
             return rows;
+        },
+
+        getDonorRanking: () => {
+            // Aggregate total donation by provider string (Donation King)
+            // Note: We group by the 'provider' field in items table.
+            return db.prepare(`
+                SELECT i.provider as name, SUM(a.final_price) as totalAmount
+                FROM auctions a
+                JOIN items i ON a.item_id = i.id
+                WHERE a.status = 'CLOSED'
+                AND a.id IN (SELECT MAX(id) FROM auctions GROUP BY item_id)
+                GROUP BY i.provider
+                ORDER BY totalAmount DESC
+            `).all();
         }
     };
 };

@@ -50,7 +50,8 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
 
     // V2.1 Ranking
     const [showRanking, setShowRanking] = useState(false);
-    const [ranking, setRanking] = useState([]);
+    const [ranking, setRanking] = useState({ shopping: [], donating: [] });
+    const [rankingTab, setRankingTab] = useState('SHOPPING'); // SHOPPING or DONATING
 
     const [standbyItem, setStandbyItem] = useState(null);
 
@@ -302,10 +303,28 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                 <button onClick={() => setShowRanking(false)} className="text-gray-400 hover:text-white">✕</button>
                             </div>
 
-                            <div className="max-h-[60vh] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
-                                {ranking.length === 0 ? <p className="text-gray-500 text-center py-8">아직 기부 내역이 없습니다.</p> :
-                                    ranking.map((r, idx) => (
-                                        <div key={r.id} className={`p-3 rounded-xl flex justify-between items-center border ${idx === 0 ? 'bg-gold/10 border-gold/50' :
+                            {/* Ranking Tabs */}
+                            <div className="flex bg-neutral-800 p-1 rounded-xl mb-6">
+                                <button
+                                    onClick={() => setRankingTab('SHOPPING')}
+                                    className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${rankingTab === 'SHOPPING' ? 'bg-gold text-black shadow-lg' : 'text-gray-400 hover:text-white'}`}
+                                >
+                                    쇼핑왕 🛍️
+                                </button>
+                                <button
+                                    onClick={() => setRankingTab('DONATING')}
+                                    className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${rankingTab === 'DONATING' ? 'bg-gold text-black shadow-lg' : 'text-gray-400 hover:text-white'}`}
+                                >
+                                    기부왕 🎁
+                                </button>
+                            </div>
+
+                            <div className="max-h-[50vh] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                                {(rankingTab === 'SHOPPING' ? ranking.shopping : ranking.donating).length === 0 ? (
+                                    <p className="text-gray-500 text-center py-8">아직 데이터가 없습니다.</p>
+                                ) : (
+                                    (rankingTab === 'SHOPPING' ? ranking.shopping : ranking.donating).map((r, idx) => (
+                                        <div key={idx} className={`p-3 rounded-xl flex justify-between items-center border ${idx === 0 ? 'bg-gold/10 border-gold/50' :
                                             idx === 1 ? 'bg-gray-300/10 border-gray-300/50' :
                                                 idx === 2 ? 'bg-orange-400/10 border-orange-400/50' :
                                                     'bg-neutral-800 border-neutral-700'
@@ -319,18 +338,20 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                                     {idx + 1}
                                                 </div>
                                                 <div>
-                                                    <p className={`font-bold ${r.id === user.id ? 'text-primary' : 'text-white'}`}>
-                                                        {r.name} {r.id === user.id && '(나)'}
+                                                    <p className={`font-bold ${rankingTab === 'SHOPPING' && r.id === user.id ? 'text-primary' : 'text-white'}`}>
+                                                        {r.name} {rankingTab === 'SHOPPING' && r.id === user.id && '(나)'}
                                                     </p>
                                                 </div>
                                             </div>
                                             <div className="text-right">
-                                                <p className="font-mono font-bold text-lg">{r.totalDonation?.toLocaleString()}</p>
-                                                <p className="text-[10px] text-gray-500 uppercase font-bold">Total Donation</p>
+                                                <p className="font-mono font-bold text-lg">{(r.totalDonation || r.totalAmount)?.toLocaleString()}</p>
+                                                <p className="text-[10px] text-gray-500 uppercase font-bold">
+                                                    {rankingTab === 'SHOPPING' ? 'Total Payment' : 'Total Donated'}
+                                                </p>
                                             </div>
                                         </div>
                                     ))
-                                }
+                                )}
                             </div>
                         </div>
                     </motion.div>
