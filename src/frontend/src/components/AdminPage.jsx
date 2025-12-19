@@ -1,11 +1,20 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+
+// Helper: format seconds to mm:ss
+const formatTime = (seconds) => {
+    if (seconds <= 0) return '00:00';
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+};
 
 export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [activeTab, setActiveTab] = useState('BAZAAR'); // BAZAAR, ITEMS, USERS
     const [items, setItems] = useState([]);
     const [runningItem, setRunningItem] = useState(null); // Track globally running auction
+    const [activeAuction, setActiveAuction] = useState(null); // For timer ends_at
     const [users, setUsers] = useState([]); // User Stats
     const [searchTerm, setSearchTerm] = useState('');
     const [deleteModal, setDeleteModal] = useState({ show: false, item: null });
@@ -13,6 +22,12 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [newItem, setNewItem] = useState({ title: '', startPrice: '', provider: '', category: '' });
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [startTime, setStartTime] = useState('');
+
+    // Timer state
+    const [remainingSeconds, setRemainingSeconds] = useState(0);
+    const [endsAt, setEndsAt] = useState(null);
+    const timerRef = useRef(null);
+    const [extending, setExtending] = useState(false);
 
     // Fetch initial data
     useEffect(() => {
@@ -28,15 +43,78 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                 fetchItems();
             }
         };
+
+        const onAuctionUpdate = () => {
+            fetchItems();
+        };
+
         socket.on('state:update', onStateUpdate);
-        return () => socket.off('state:update', onStateUpdate);
+        socket.on('auction:start', onAuctionUpdate);
+        socket.on('auction:end', onAuctionUpdate);
+        socket.on('auction:standby', onAuctionUpdate);
+        socket.on('auction:standby:cancel', onAuctionUpdate);
+
+        return () => {
+            socket.off('state:update', onStateUpdate);
+            socket.off('auction:start', onAuctionUpdate);
+            socket.off('auction:end', onAuctionUpdate);
+            socket.off('auction:standby', onAuctionUpdate);
+            socket.off('auction:standby:cancel', onAuctionUpdate);
+        };
     }, [socket]);
 
     const fetchItems = () => axios.get('/api/admin/items').then(res => {
         setItems(res.data.items);
         setRunningItem(res.data.runningItem || null);
+        setActiveAuction(res.data.activeAuction || null);
+        // Set timer from active auction ends_at
+        if (res.data.activeAuction?.ends_at) {
+            setEndsAt(new Date(res.data.activeAuction.ends_at));
+        } else {
+            setEndsAt(null);
+        }
     });
     const fetchUsers = () => axios.get('/api/admin/users').then(res => setUsers(res.data));
+
+    // Timer countdown effect
+    useEffect(() => {
+        if (!endsAt || !runningItem) {
+            setRemainingSeconds(0);
+            return;
+        }
+
+        const updateTimer = () => {
+            const now = new Date();
+            const diff = Math.max(0, Math.floor((endsAt - now) / 1000));
+            setRemainingSeconds(diff);
+        };
+
+        updateTimer();
+        const interval = setInterval(updateTimer, 1000);
+        return () => clearInterval(interval);
+    }, [endsAt, runningItem]);
+
+    // Listen for timer updates
+    useEffect(() => {
+        const onTimerUpdate = ({ ends_at }) => {
+            setEndsAt(new Date(ends_at));
+        };
+        socket.on('auction:timer:update', onTimerUpdate);
+        return () => socket.off('auction:timer:update', onTimerUpdate);
+    }, [socket]);
+
+    const handleExtend = async (auctionId) => {
+        if (extending) return;
+        setExtending(true);
+        try {
+            await axios.post('/api/admin/auction/extend', { auctionId });
+            // The socket event will update the UI
+        } catch (err) {
+            alert('Failed to extend auction: ' + (err.response?.data?.error || err.message));
+        } finally {
+            setExtending(false);
+        }
+    };
 
     useEffect(() => {
         if (activeTab === 'USERS') fetchUsers();
@@ -366,11 +444,14 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                         <Actions
                                                             item={item}
                                                             runningItem={runningItem}
+                                                            activeAuction={activeAuction}
+                                                            remainingSeconds={remainingSeconds}
                                                             onStart={() => startAuction(item.id)}
                                                             onClose={() => closeAuction(item.id)}
                                                             onStandby={() => standbyAuction(item.id)}
                                                             onDelete={() => setDeleteModal({ show: true, item })}
                                                             onEdit={() => handleEditClick(item)}
+                                                            onExtend={handleExtend}
                                                         />
                                                     </td>
                                                 </tr>
@@ -409,11 +490,14 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                                 <Actions
                                                     item={item}
                                                     runningItem={runningItem}
+                                                    activeAuction={activeAuction}
+                                                    remainingSeconds={remainingSeconds}
                                                     onStart={() => startAuction(item.id)}
                                                     onClose={() => closeAuction(item.id)}
                                                     onStandby={() => standbyAuction(item.id)}
                                                     onDelete={() => setDeleteModal({ show: true, item })}
                                                     onEdit={() => handleEditClick(item)}
+                                                    onExtend={handleExtend}
                                                     fullWidth
                                                 />
                                             </div>
@@ -586,17 +670,31 @@ function Badge({ status }) {
     return <span className={`px-2 py-1 rounded text-xs font-bold ${color}`}>{status || 'NONE'}</span>;
 }
 
-function Actions({ item, runningItem, onStart, onClose, onStandby, onDelete, onEdit, fullWidth }) {
+function Actions({ item, runningItem, activeAuction, remainingSeconds, onStart, onClose, onStandby, onDelete, onEdit, onExtend, fullWidth }) {
     const btnClass = `font-bold py-2 px-4 rounded text-sm flex-1`;
 
     // Check if another auction is currently running (global constraint)
     const anotherAuctionRunning = runningItem && runningItem.id !== item.id;
 
-    // This item is running - only show Stop button
+    // This item is running - show Timer, Extend, and Stop buttons
     if (item.status === 'RUNNING') {
         return (
-            <div className={`flex gap-2 ${fullWidth ? 'w-full' : ''}`}>
-                <button onClick={onClose} className={`${btnClass} w-full bg-red-500 text-white hover:bg-red-600`}>Stop Auction</button>
+            <div className={`flex flex-col gap-2 ${fullWidth ? 'w-full' : ''}`}>
+                <div className="flex gap-2 items-center">
+                    <span className={`flex-1 text-center py-2 rounded font-mono font-bold text-lg ${remainingSeconds <= 30 ? 'bg-red-100 text-red-600 animate-pulse' : 'bg-gray-100 text-gray-700'
+                        }`}>
+                        ⏱ {formatTime(remainingSeconds)}
+                    </span>
+                    <button
+                        onClick={() => onExtend(activeAuction?.id)}
+                        className="bg-blue-500 text-white px-4 py-2 rounded font-bold hover:bg-blue-600 shadow-sm"
+                    >
+                        +30s
+                    </button>
+                </div>
+                <button onClick={onClose} className={`${btnClass} w-full bg-red-500 text-white hover:bg-red-600 shadow-md`}>
+                    Stop Auction
+                </button>
             </div>
         )
     }

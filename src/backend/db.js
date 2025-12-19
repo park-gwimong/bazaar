@@ -43,6 +43,7 @@ const initSql = `
         status TEXT DEFAULT 'RUNNING', -- RUNNING, CLOSED
         start_time DATETIME DEFAULT CURRENT_TIMESTAMP,
         end_time DATETIME,
+        ends_at DATETIME, -- Timer end timestamp
         winner_user_id INTEGER,
         final_price INTEGER,
         FOREIGN KEY(item_id) REFERENCES items(id),
@@ -73,6 +74,14 @@ try {
     if (bidsInfo.length > 0 && !hasAuctionId) {
         console.log("Migrating V1 bids table to bids_v1_backup...");
         db.exec("ALTER TABLE bids RENAME TO bids_v1_backup");
+    }
+
+    // Migration: Check if 'auctions' has 'ends_at'
+    const auctionsInfo = db.pragma('table_info(auctions)');
+    const hasEndsAt = auctionsInfo.some(col => col.name === 'ends_at');
+    if (auctionsInfo.length > 0 && !hasEndsAt) {
+        console.log("Adding ends_at column to auctions table...");
+        db.exec("ALTER TABLE auctions ADD COLUMN ends_at DATETIME");
     }
 } catch (e) {
     console.error("Migration check failed or not needed", e);

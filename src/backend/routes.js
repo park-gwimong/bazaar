@@ -55,13 +55,21 @@ module.exports = (DataModel, io) => {
             currentUser = DataModel.getUser(req.session.userId);
         }
 
+        // Bank account info from env
+        const bankAccount = {
+            bank: process.env.BANK_NAME || '하나은행',
+            account: process.env.BANK_ACCOUNT || '123-456789-12345',
+            holder: process.env.BANK_HOLDER || '바자회운영'
+        };
+
         res.json({
             bazaarStatus,
             startTime,
             activeAuction: auctionData,
             standbyItem,
             currentUser,
-            totalDonation
+            totalDonation,
+            bankAccount
         });
     });
 
@@ -190,7 +198,9 @@ module.exports = (DataModel, io) => {
     router.get('/admin/items', (req, res) => {
         const items = DataModel.getItems(); // Returns items with lastAuction info
         const runningItem = DataModel.getRunningItem(); // Get currently running item if any
-        res.json({ items, runningItem });
+        // Get active auction for ends_at info
+        const activeAuction = DataModel.getActiveAuction();
+        res.json({ items, runningItem, activeAuction });
     });
 
     router.post('/admin/items', (req, res) => {
@@ -327,6 +337,45 @@ module.exports = (DataModel, io) => {
         broadcastState();
         res.json({ success: true });
     });
+
+    // Extend auction by 30 seconds
+    router.post('/admin/auction/extend', requireAdminAuth, (req, res) => {
+        const { auctionId } = req.body;
+        try {
+            const auction = DataModel.extendAuction(auctionId);
+            // Broadcast timer update
+            io.emit('auction:timer:update', { auctionId, ends_at: auction.ends_at });
+            res.json({ success: true, auction });
+        } catch (e) {
+            if (e.code === 'AUCTION_NOT_RUNNING') {
+                return res.status(409).json({ error: e.message, code: e.code });
+            }
+            return res.status(400).json({ error: e.message });
+        }
+    });
+
+    // Background Task: Check for expired auctions every 1 second
+    setInterval(() => {
+        try {
+            const expired = DataModel.getExpiredAuctions();
+            if (expired && expired.length > 0) {
+                console.log(`Auto-closing ${expired.length} expired auctions...`);
+                expired.forEach(auction => {
+                    const result = DataModel.closeAuction(auction.id);
+                    const item = DataModel.getItem(auction.item_id);
+
+                    // Broadcast termination
+                    io.emit('auction:end', {
+                        item: { ...item, ...result, status: 'CLOSED' },
+                        winner: result.winner
+                    });
+                    broadcastState();
+                });
+            }
+        } catch (e) {
+            console.error("Expired auction check failed:", e);
+        }
+    }, 1000);
 
     return router;
 };

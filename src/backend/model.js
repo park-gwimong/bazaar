@@ -1,6 +1,16 @@
 
+// --- Auction Constants ---
+const MAX_BID_AMOUNT = 999999;
+const DEFAULT_AUCTION_DURATION_SECONDS = 120; // 2 minutes
+const EXTEND_SECONDS = 30;
+
 module.exports = (db) => {
     return {
+        // Export constants for routes
+        MAX_BID_AMOUNT,
+        DEFAULT_AUCTION_DURATION_SECONDS,
+        EXTEND_SECONDS,
+
         // --- Config ---
         getConfig: (key) => {
             const row = db.prepare("SELECT value FROM config WHERE key = ?").get(key);
@@ -194,8 +204,9 @@ module.exports = (db) => {
             // 1. Close any existing RUNNING auctions for this item (safety)
             db.prepare("UPDATE auctions SET status = 'CLOSED', end_time = CURRENT_TIMESTAMP WHERE item_id = ? AND status = 'RUNNING'").run(itemId);
 
-            // 2. Create new Auction
-            const res = db.prepare("INSERT INTO auctions (item_id, status) VALUES (?, 'RUNNING')").run(itemId);
+            // 2. Create new Auction with ends_at (now + 2 minutes)
+            const endsAt = new Date(Date.now() + DEFAULT_AUCTION_DURATION_SECONDS * 1000).toISOString();
+            const res = db.prepare("INSERT INTO auctions (item_id, status, ends_at) VALUES (?, 'RUNNING', ?)").run(itemId, endsAt);
 
             // 3. Update Item status cache
             db.prepare("UPDATE items SET status = 'RUNNING' WHERE id = ?").run(itemId);
@@ -302,6 +313,17 @@ module.exports = (db) => {
             return { ...auction, winner: null };
         },
 
+        getExpiredAuctions: () => {
+            // Find RUNNING auctions where ends_at is in the past
+            // SQLite DATETIME comparison: '2023-12-19T10:00:00Z' < 'now'
+            // We use CURRENT_TIMESTAMP in UTC or pass a JS date string
+            const now = new Date().toISOString();
+            return db.prepare(`
+                SELECT * FROM auctions 
+                WHERE status = 'RUNNING' AND ends_at IS NOT NULL AND ends_at < ?
+            `).all(now);
+        },
+
         shutdownAllAuctions: () => {
             // For "End Bazaar" or "Reset"
             // 1. Identify running items to close them
@@ -333,8 +355,39 @@ module.exports = (db) => {
             return db.prepare("SELECT * FROM auctions WHERE item_id = ? AND status = 'RUNNING' ORDER BY id DESC LIMIT 1").get(itemId);
         },
 
+        // Extend auction by 30 seconds
+        extendAuction: (auctionId) => {
+            const auction = db.prepare("SELECT * FROM auctions WHERE id = ?").get(auctionId);
+            if (!auction) {
+                throw new Error("Auction not found");
+            }
+            if (auction.status !== 'RUNNING') {
+                const err = new Error("Only running auctions can be extended.");
+                err.code = 'AUCTION_NOT_RUNNING';
+                throw err;
+            }
+
+            // Calculate new ends_at
+            const currentEndsAt = auction.ends_at ? new Date(auction.ends_at) : new Date();
+            const newEndsAt = new Date(currentEndsAt.getTime() + EXTEND_SECONDS * 1000).toISOString();
+
+            db.prepare("UPDATE auctions SET ends_at = ? WHERE id = ?").run(newEndsAt, auctionId);
+
+            return db.prepare("SELECT * FROM auctions WHERE id = ?").get(auctionId);
+        },
+
         // --- Bids V2 ---
         addBid: (auctionId, userId, amount) => {
+            // Validate max bid amount
+            if (amount > MAX_BID_AMOUNT) {
+                const err = new Error(`Maximum bid amount is ${MAX_BID_AMOUNT.toLocaleString()} KRW.`);
+                err.code = 'BID_EXCEEDS_MAX';
+                throw err;
+            }
+            if (amount <= 0 || isNaN(amount)) {
+                throw new Error("Bid amount must be a positive number.");
+            }
+
             // Verify auction RUNNING
             const auction = db.prepare("SELECT * FROM auctions WHERE id = ?").get(auctionId);
             if (!auction || auction.status !== 'RUNNING') {

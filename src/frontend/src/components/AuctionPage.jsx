@@ -1,8 +1,19 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
+
+// Constants
+const MAX_BID_AMOUNT = 999999;
+
+// Helper: format seconds to mm:ss
+const formatTime = (seconds) => {
+    if (seconds <= 0) return '00:00';
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+};
 
 export default function AuctionPage({ socket, user, setUser, bazaarStatus, totalDonation }) {
     const [activeAuction, setActiveAuction] = useState(null);
@@ -22,6 +33,14 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
 
     const [standbyItem, setStandbyItem] = useState(null);
 
+    // Timer state
+    const [remainingSeconds, setRemainingSeconds] = useState(0);
+    const [endsAt, setEndsAt] = useState(null);
+    const timerRef = useRef(null);
+
+    // Bank account info
+    const [bankAccount, setBankAccount] = useState(null);
+
     useEffect(() => {
         fetchState();
         if (showRanking) fetchRanking();  // Refetch when modal opens
@@ -39,12 +58,23 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
         });
 
         socket.on('auction:start', ({ item }) => {
-            // item in V2 includes auction info
+            // item in V2 includes auction info with ends_at
             setActiveAuction(item); // this 'item' is the ActiveAuction object from routes.js
             setStandbyItem(null);
             setBids([]);
             setLastBidder(null);
             setError('');
+            // Set timer if ends_at exists
+            if (item.ends_at) {
+                setEndsAt(new Date(item.ends_at));
+            }
+        });
+
+        // Timer extension from admin
+        socket.on('auction:timer:update', ({ ends_at }) => {
+            if (ends_at) {
+                setEndsAt(new Date(ends_at));
+            }
         });
 
         socket.on('auction:end', ({ item, winner }) => {
@@ -78,6 +108,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             socket.off('bid:update');
             socket.off('auction:standby');
             socket.off('auction:standby:cancel');
+            socket.off('auction:timer:update');
         };
     }, [socket, user, showRanking]);
 
@@ -85,6 +116,29 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
         const res = await axios.get('/api/public/ranking');
         setRanking(res.data);
     };
+
+    // Timer countdown effect
+    useEffect(() => {
+        if (!endsAt || !activeAuction || activeAuction.status === 'CLOSED') {
+            setRemainingSeconds(0);
+            return;
+        }
+
+        const updateTimer = () => {
+            const now = new Date();
+            const diff = Math.max(0, Math.floor((endsAt - now) / 1000));
+            setRemainingSeconds(diff);
+        };
+
+        updateTimer(); // Initial call
+        timerRef.current = setInterval(updateTimer, 1000);
+
+        return () => {
+            if (timerRef.current) {
+                clearInterval(timerRef.current);
+            }
+        };
+    }, [endsAt, activeAuction]);
 
     const fetchState = () => {
         fetch('/api/public/state')
@@ -96,9 +150,16 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                     if (data.activeAuction.highestBid) {
                         setLastBidder(data.activeAuction.highestBid.userName);
                     }
+                    // Set timer from ends_at
+                    if (data.activeAuction.item?.ends_at) {
+                        setEndsAt(new Date(data.activeAuction.item.ends_at));
+                    }
                 }
                 if (data.standbyItem) {
                     setStandbyItem(data.standbyItem);
+                }
+                if (data.bankAccount) {
+                    setBankAccount(data.bankAccount);
                 }
             });
     };
@@ -108,19 +169,32 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
         setMyHistory(res.data);
     };
 
+    // Handle bid input - limit to 6 digits
+    const handleBidInput = (e) => {
+        let value = e.target.value.replace(/[^0-9]/g, ''); // Only digits
+        if (value.length > 6) value = value.slice(0, 6); // Max 6 digits
+        setBidAmount(value);
+    };
+
     const placeBid = (e) => {
         e.preventDefault();
         if (!bidAmount || !activeAuction) return;
 
+        const amount = parseInt(bidAmount);
+        if (amount > MAX_BID_AMOUNT) {
+            setError(`최대 입찰 금액은 ${MAX_BID_AMOUNT.toLocaleString()}원 입니다.`);
+            return;
+        }
+
         const currentMax = bids.length > 0 ? bids[0].amount : activeAuction.start_price;
-        if (parseInt(bidAmount) <= currentMax) {
+        if (amount <= currentMax) {
             setError(`Bid must be higher than ${currentMax.toLocaleString()}`);
             return;
         }
 
         socket.emit('bid', {
             auctionId: activeAuction.id, // V2 uses auctionId
-            amount: parseInt(bidAmount),
+            amount: amount,
             userId: user.id
         });
         setBidAmount('');
@@ -264,6 +338,31 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                         {myHistory.reduce((acc, h) => acc + (h.final_price || 0), 0).toLocaleString()} 원
                                     </span>
                                 </div>
+
+                                {/* Bank Account Info */}
+                                {bankAccount && (
+                                    <div className="mt-4 pt-4 border-t border-neutral-700">
+                                        <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">입금 계좌</label>
+                                        <div className="bg-neutral-900 p-4 rounded-lg border border-neutral-700">
+                                            <div className="flex justify-between items-center">
+                                                <div>
+                                                    <p className="text-white font-bold">{bankAccount.bank}</p>
+                                                    <p className="text-primary font-mono text-lg">{bankAccount.account}</p>
+                                                    <p className="text-gray-400 text-sm">{bankAccount.holder}</p>
+                                                </div>
+                                                <button
+                                                    onClick={() => {
+                                                        navigator.clipboard.writeText(`${bankAccount.bank} ${bankAccount.account} ${bankAccount.holder}`);
+                                                        alert('계좌 정보가 복사되었습니다!');
+                                                    }}
+                                                    className="bg-primary/20 text-primary hover:bg-primary/30 px-3 py-2 rounded-lg text-sm font-bold transition-colors"
+                                                >
+                                                    📋 복사
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </motion.div>
@@ -324,9 +423,17 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                 <>
                     {/* LEFT: Item Info */}
                     <div className="flex-none w-full md:flex-1 p-6 md:p-12 flex flex-col justify-center items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800">
-                        <span className="bg-red-500/20 text-red-500 px-3 py-1 rounded-full text-xs font-bold tracking-wider mb-4 animate-pulse">
-                            ● 진행중
-                        </span>
+                        <div className="flex items-center gap-4 mb-4">
+                            <span className="bg-red-500/20 text-red-500 px-3 py-1 rounded-full text-xs font-bold tracking-wider animate-pulse">
+                                ● 진행중
+                            </span>
+                            {remainingSeconds > 0 && (
+                                <span className={`px-4 py-2 rounded-lg font-mono text-2xl font-bold ${remainingSeconds <= 30 ? 'bg-red-500/30 text-red-400 animate-pulse' : 'bg-white/10 text-white'
+                                    }`}>
+                                    ⏱ {formatTime(remainingSeconds)}
+                                </span>
+                            )}
+                        </div>
                         <h1 className="text-4xl md:text-6xl font-bold mb-2 text-center md:text-left">{activeAuction.title}</h1>
                         <div className="mb-4">
                             <span className="text-sm bg-neutral-800 text-gray-400 px-3 py-1 rounded-full border border-neutral-700">{activeAuction.category || '미분류'}</span>
@@ -344,11 +451,13 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                         <form onSubmit={placeBid} className="w-full max-w-sm">
                             <div className="flex flex-col md:flex-row gap-2">
                                 <input
-                                    type="number"
-                                    placeholder="금액 입력"
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="금액 입력 (최대 999,999)"
                                     className="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white focus:border-primary focus:outline-none text-lg font-mono"
                                     value={bidAmount}
-                                    onChange={e => setBidAmount(e.target.value)}
+                                    onChange={handleBidInput}
+                                    maxLength={6}
                                 />
                                 <button
                                     type="submit"
