@@ -280,7 +280,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
     // --- RENDER ---
 
     return (
-        <div className="min-h-screen bg-black text-white font-sans flex flex-col md:flex-row overflow-hidden relative">
+        <div className="h-screen bg-black text-white font-sans flex flex-col pt-14 md:pt-16 overflow-hidden relative">
             {/* FIXED HEADER */}
             <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 md:px-6 py-3 md:py-4 bg-neutral-900/80 backdrop-blur-md border-b border-white/10 h-14 md:h-16 transition-all">
                 <div className="flex items-center gap-2 md:gap-4 overflow-hidden">
@@ -304,8 +304,6 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                 </button>
             </nav>
 
-            {/* SPACER for Fixed Header */}
-            <div className="h-16 md:hidden"></div>
 
             {/* RANKING MODAL */}
             <AnimatePresence>
@@ -552,14 +550,30 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
             ) : (
                 // ACTIVE AUCTION
                 <>
-                    {/* LEFT: Item Info */}
-                    <div className="flex-none w-full md:flex-1 p-6 md:p-12 flex flex-col justify-center items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800">
-                        <div className="flex flex-col items-center md:items-start gap-3 mb-6 w-full">
-                            <div className="flex items-center gap-4">
-                                <div className="flex items-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(239,68,68,0.1)]">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_5px_#ef4444]" />
-                                    진행중
+                    {/* LEFT: Item Info & Bidding - Fixed height on mobile to ensure at-a-glance */}
+                    <div className="flex-none w-full md:flex-1 p-4 md:p-12 flex flex-col justify-center items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800 md:h-full overflow-y-auto no-scrollbar">
+                        <div className="flex flex-col gap-2 mb-4 w-full">
+                            {/* Horizontal Group for Status & Timer */}
+                            <div className="flex items-center justify-between md:justify-start gap-3 bg-neutral-900/50 md:bg-transparent p-3 md:p-0 rounded-2xl border border-white/5 md:border-0 w-full">
+                                <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1.5 bg-red-500/10 text-red-500 border border-red-500/20 px-2 py-1 rounded-full text-[10px] md:text-[11px] font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(239,68,68,0.1)]">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_5px_#ef4444]" />
+                                        진행중
+                                    </div>
+                                    <AnimatePresence>
+                                        {showExtensionHint && (
+                                            <motion.div
+                                                initial={{ opacity: 0, scale: 0.8 }}
+                                                animate={{ opacity: 1, scale: 1 }}
+                                                exit={{ opacity: 0, scale: 0.8 }}
+                                                className="bg-primary/20 backdrop-blur-sm text-primary text-[10px] md:text-xs font-bold px-2 py-1 rounded-lg border border-primary/30 flex items-center gap-1 shadow-lg shadow-primary/10"
+                                            >
+                                                ⚡ 갱신됨
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
                                 </div>
+
                                 {remainingSeconds > 0 && (
                                     <motion.div
                                         animate={remainingSeconds <= 5 ? {
@@ -575,7 +589,7 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                             repeat: Infinity,
                                             ease: "easeInOut"
                                         } : {}}
-                                        className={`font-mono text-3xl md:text-5xl font-black tracking-tighter ${remainingSeconds <= 5 ? 'text-red-500' :
+                                        className={`font-mono text-4xl md:text-5xl font-black tracking-tighter ${remainingSeconds <= 5 ? 'text-red-500' :
                                             remainingSeconds <= 30 ? 'text-red-400 opacity-90' : 'text-white'
                                             }`}
                                     >
@@ -583,33 +597,15 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                     </motion.div>
                                 )}
                             </div>
-
-                            <div className="h-6 flex items-center">
-                                <AnimatePresence>
-                                    {showExtensionHint && (
-                                        <motion.div
-                                            initial={{ opacity: 0, y: -10, scale: 0.9 }}
-                                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                                            exit={{ opacity: 0, scale: 0.9 }}
-                                            className="bg-primary/20 backdrop-blur-sm text-primary text-[10px] md:text-xs font-bold px-3 py-1 rounded-lg border border-primary/30 flex items-center gap-1.5 shadow-lg shadow-primary/10"
-                                        >
-                                            <motion.span
-                                                animate={{ rotate: [0, 20, -20, 0] }}
-                                                transition={{ repeat: Infinity, duration: 1 }}
-                                            >⚡</motion.span>
-                                            마감 임박 갱신! +5초 연장됨
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>
                         </div>
-                        <h1 className="text-4xl md:text-6xl font-bold mb-2 text-center md:text-left">{activeAuction.title}</h1>
-                        <div className="mb-4">
-                            <span className="text-sm bg-neutral-800 text-gray-400 px-3 py-1 rounded-full border border-neutral-700">{activeAuction.category || '미분류'}</span>
+                        <h1 className="text-3xl md:text-6xl font-black mb-2 text-center md:text-left leading-tight text-white tracking-tight">{activeAuction.title}</h1>
+                        <div className="mb-4 flex items-center justify-center md:justify-start gap-3">
+                            <span className="text-xs md:text-sm bg-neutral-800 text-gray-400 px-3 py-1 rounded-full border border-neutral-700">{activeAuction.category || '미분류'}</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-neutral-700" />
+                            <p className="text-sm md:text-lg text-gray-400 font-medium">기부자: <span className="text-gray-300">{activeAuction.provider}</span></p>
                         </div>
-                        <p className="text-gray-400 mb-8">기부자: {activeAuction.provider}</p>
 
-                        <div className="bg-neutral-800 p-6 rounded-3xl w-full max-w-sm mb-8 relative border border-neutral-700 shadow-2xl overflow-hidden">
+                        <div className="bg-neutral-800 p-4 md:p-6 rounded-2xl md:rounded-3xl w-full max-w-sm mb-4 md:mb-8 relative border border-neutral-700 shadow-2xl overflow-hidden">
                             <AnimatePresence mode="popLayout">
                                 <motion.div
                                     key={bids[0]?.amount || activeAuction.start_price}
@@ -619,24 +615,24 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                     transition={{ type: "spring", stiffness: 300, damping: 20 }}
                                     className="relative z-10"
                                 >
-                                    <div className="relative mb-1">
-                                        <p className="text-gray-500 text-xs font-bold uppercase tracking-wider">현재 최고가</p>
+                                    <div className="relative mb-0.5 md:mb-1">
+                                        <p className="text-gray-500 text-[10px] md:text-xs font-bold uppercase tracking-wider">현재 최고가</p>
                                         <AnimatePresence>
                                             {showDiff && (
                                                 <motion.div
                                                     initial={{ opacity: 0, y: 10, x: 0 }}
                                                     animate={{ opacity: 1, y: 0, x: 0 }}
                                                     exit={{ opacity: 0, y: -10 }}
-                                                    className="absolute -top-1 right-0 text-primary font-mono font-bold text-sm bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20 shadow-lg shadow-primary/5 backdrop-blur-sm z-20"
+                                                    className="absolute -top-1 right-0 text-primary font-mono font-bold text-[10px] md:text-sm bg-primary/10 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full border border-primary/20 shadow-lg shadow-primary/5 backdrop-blur-sm z-20"
                                                 >
                                                     +{priceDiff.toLocaleString()}
                                                 </motion.div>
                                             )}
                                         </AnimatePresence>
                                     </div>
-                                    <div className="text-5xl md:text-6xl font-mono font-black text-white flex items-baseline gap-1">
+                                    <div className="text-4xl md:text-6xl font-mono font-black text-white flex items-baseline gap-1">
                                         {(bids[0]?.amount || activeAuction.start_price)?.toLocaleString()}
-                                        <span className="text-xl text-gray-500 font-bold">원</span>
+                                        <span className="text-base md:text-xl text-gray-500 font-bold">원</span>
                                     </div>
                                     {lastBidder && (
                                         <motion.div
@@ -688,19 +684,19 @@ export default function AuctionPage({ socket, user, setUser, bazaarStatus, total
                                 />
                                 <button
                                     type="submit"
-                                    className="bg-primary hover:bg-red-600 text-white font-bold px-6 py-3 rounded-lg transition-transform transform active:scale-95 h-14 md:h-auto"
+                                    className="bg-primary hover:bg-red-600 text-white font-bold px-6 py-3 rounded-xl transition-transform transform active:scale-95 h-12 md:h-auto"
                                 >
                                     입찰하기
                                 </button>
                             </div>
-                            {error && <p className="text-red-500 text-sm font-medium mt-2">{error}</p>}
+                            {error && <p className="text-red-500 text-[10px] md:text-sm font-medium mt-1 md:mt-2">{error}</p>}
                         </form>
                     </div>
 
                     {/* RIGHT: Live Feed */}
-                    <div className="w-full md:flex-1 bg-neutral-950 p-6 flex flex-col md:h-[calc(100vh-4rem)] md:overflow-hidden">
-                        <h3 className="text-gray-400 font-bold uppercase tracking-widest text-sm mb-4">실시간 입찰 현황</h3>
-                        <div className="flex-1 space-y-3 pr-2 scrollbar-hide flex flex-col md:overflow-y-auto">
+                    <div className="w-full md:flex-1 bg-neutral-950 p-4 md:p-6 flex flex-col h-[40vh] md:h-full overflow-hidden shrink-0">
+                        <h3 className="text-gray-500 font-bold uppercase tracking-widest text-[10px] md:text-sm mb-3 md:mb-4">실시간 입찰 현황</h3>
+                        <div className="flex-1 space-y-2 md:space-y-3 pr-1 md:pr-2 scrollbar-hide overflow-y-auto">
                             <AnimatePresence>
                                 {bids.map((bid, i) => (
                                     <motion.div
