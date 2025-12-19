@@ -102,6 +102,10 @@ const seedConfig = db.transaction(() => {
     if (!getConfig.get('BAZAAR_STATUS')) {
         db.prepare("INSERT INTO config (key, value) VALUES (?, ?)").run('BAZAAR_STATUS', 'SCHEDULED');
     }
+
+    if (!getConfig.get('AUCTION_DURATION')) {
+        db.prepare("INSERT INTO config (key, value) VALUES (?, ?)").run('AUCTION_DURATION', '120');
+    }
 });
 
 seedConfig();

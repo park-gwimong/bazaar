@@ -22,6 +22,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
     const [newItem, setNewItem] = useState({ title: '', startPrice: '', provider: '', category: '' });
     const [bazaarStatus, setBazaarStatus] = useState('SCHEDULED');
     const [startTime, setStartTime] = useState('');
+    const [auctionDuration, setAuctionDuration] = useState('120');
 
     // Bank account state
     const [bankInfo, setBankInfo] = useState({ bank: '', account: '', holder: '' });
@@ -39,6 +40,7 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
         axios.get('/api/public/state').then(res => {
             setBazaarStatus(res.data.bazaarStatus);
             setStartTime(res.data.startTime ? res.data.startTime.slice(0, 16) : '');
+            setAuctionDuration(res.data.auctionDuration || '120');
             if (res.data.bankAccount) {
                 setBankInfo(res.data.bankAccount);
             }
@@ -48,6 +50,9 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
             if (data.bazaarStatus) {
                 setBazaarStatus(data.bazaarStatus);
                 fetchItems();
+            }
+            if (data.auctionDuration) {
+                setAuctionDuration(data.auctionDuration);
             }
         };
 
@@ -257,6 +262,11 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
         alert('Time Updated');
     };
 
+    const updateAuctionDuration = async () => {
+        await axios.post('/api/admin/config/bazaar', { auctionDuration });
+        alert('Timer Updated');
+    };
+
     const setBazaarState = async (state) => {
         if (state === 'LIVE') await axios.post('/api/admin/bazaar/start');
         if (state === 'ENDED') await axios.post('/api/admin/bazaar/end');
@@ -341,7 +351,21 @@ export default function AdminPage({ socket, onLogout, totalDonation }) {
                                         value={startTime}
                                         onChange={e => setStartTime(e.target.value)}
                                     />
-                                    <button onClick={updateBazaarTime} className="bg-blue-500 text-white px-4 py-2 rounded text-sm font-bold">Save</button>
+                                    <button onClick={updateBazaarTime} className="bg-blue-500 text-white px-4 py-2 rounded text-sm font-bold shrink-0">Save</button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium mb-1">Default Auction Duration (Seconds)</label>
+                                <div className="flex gap-2">
+                                    <input
+                                        type="number"
+                                        className="border p-2 rounded w-full"
+                                        value={auctionDuration}
+                                        onChange={e => setAuctionDuration(e.target.value)}
+                                        placeholder="e.g. 120"
+                                    />
+                                    <button onClick={updateAuctionDuration} className="bg-blue-500 text-white px-4 py-2 rounded text-sm font-bold shrink-0 text-nowrap">Set Timer</button>
                                 </div>
                             </div>
 

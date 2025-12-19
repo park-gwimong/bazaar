@@ -232,8 +232,10 @@ module.exports = (db) => {
             // 1. Close any existing RUNNING auctions for this item (safety)
             db.prepare("UPDATE auctions SET status = 'CLOSED', end_time = CURRENT_TIMESTAMP WHERE item_id = ? AND status = 'RUNNING'").run(itemId);
 
-            // 2. Create new Auction with ends_at (now + 2 minutes)
-            const endsAt = new Date(Date.now() + DEFAULT_AUCTION_DURATION_SECONDS * 1000).toISOString();
+            // 2. Create new Auction with ends_at
+            const durationRow = db.prepare("SELECT value FROM config WHERE key = ?").get('AUCTION_DURATION');
+            const duration = parseInt(durationRow ? durationRow.value : '120');
+            const endsAt = new Date(Date.now() + duration * 1000).toISOString();
             const res = db.prepare("INSERT INTO auctions (item_id, status, ends_at) VALUES (?, 'RUNNING', ?)").run(itemId, endsAt);
 
             // 3. Update Item status cache

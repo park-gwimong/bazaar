@@ -23,14 +23,17 @@ module.exports = (DataModel, io) => {
 
     const broadcastState = () => {
         const totalDonation = DataModel.getTotalDonation();
-        // We can also broadcast other changing state if needed
-        io.emit('state:update', { totalDonation });
+        const bazaarStatus = DataModel.getConfig('BAZAAR_STATUS');
+        const startTime = DataModel.getConfig('BAZAAR_START_TIME');
+        const auctionDuration = DataModel.getConfig('AUCTION_DURATION') || '120';
+        io.emit('state:update', { totalDonation, bazaarStatus, startTime, auctionDuration });
     };
 
     // --- Public ---
     router.get('/public/state', (req, res) => {
         const bazaarStatus = DataModel.getConfig('BAZAAR_STATUS');
         const startTime = DataModel.getConfig('BAZAAR_START_TIME');
+        const auctionDuration = DataModel.getConfig('AUCTION_DURATION') || '120';
 
         let activeAuction = DataModel.getActiveAuction();
         let auctionData = null;
@@ -69,7 +72,8 @@ module.exports = (DataModel, io) => {
             standbyItem,
             currentUser,
             totalDonation,
-            bankAccount
+            bankAccount,
+            auctionDuration
         });
     });
 
@@ -187,9 +191,10 @@ module.exports = (DataModel, io) => {
     });
 
     router.post('/admin/config/bazaar', requireAdminAuth, (req, res) => {
-        const { status, startTime } = req.body;
+        const { status, startTime, auctionDuration } = req.body;
         if (status) DataModel.setConfig('BAZAAR_STATUS', status);
         if (startTime) DataModel.setConfig('BAZAAR_START_TIME', startTime);
+        if (auctionDuration) DataModel.setConfig('AUCTION_DURATION', String(auctionDuration));
 
         broadcastState();
         res.json({ success: true });
