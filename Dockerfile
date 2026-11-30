@@ -1,51 +1,37 @@
+# syntax=docker/dockerfile:1
 
-# ==========================================
-# Stage 1: Build Frontend
-# ==========================================
-FROM node:20-alpine AS frontend-builder
-
+# --- Stage 1: build the frontend ---
+FROM node:22-alpine AS frontend-build
 WORKDIR /app/frontend
-
-# Copy frontend config
-COPY src/frontend/package.json src/frontend/package-lock.json* ./
-RUN npm install
-
-# Copy frontend source
-COPY src/frontend/ .
-
-# Build for production
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
 RUN npm run build
 
-# ==========================================
-# Stage 2: Setup Backend & Runtime
-# ==========================================
-FROM node:20-alpine
+# --- Stage 2: install backend production dependencies ---
+FROM node:22-alpine AS backend-deps
+WORKDIR /app
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
 
+# --- Stage 3: runtime ---
+FROM node:22-alpine
+ENV NODE_ENV=production \
+    PORT=3000 \
+    DB_PATH=/data/bazaar.db
 WORKDIR /app
 
-# Install native dependencies for better-sqlite3
-RUN apk add --no-cache python3 make g++
+COPY --from=backend-deps /app/node_modules ./node_modules
+COPY backend/package.json ./
+COPY backend/src ./src
+COPY --from=frontend-build /app/frontend/dist ./public
 
-# Install Backend Dependencies
-COPY src/backend/package.json src/backend/package-lock.json* ./
-RUN npm install --production
-
-# Copy Backend Source
-COPY src/backend/ .
-
-# Copy Built Frontend from Stage 1 to public folder
-# We will serve these static files from Express
-COPY --from=frontend-builder /app/frontend/dist ./public
-
-# Create data directory for SQLite
+# The database and uploaded item photos live in /data (mount a volume there).
 RUN mkdir -p /data
-
-# Environment Defaults
-ENV PORT=3000
-ENV DB_PATH=/data/bazaar.db
-
-# Expose Port
+VOLUME /data
 EXPOSE 3000
 
-# Start Server
-CMD ["node", "server.js"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
+    CMD wget -qO- http://127.0.0.1:3000/api/public/state > /dev/null || exit 1
+
+CMD ["node", "src/server.js"]

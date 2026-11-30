@@ -1,17 +1,17 @@
-
-version: '3.8'
-
 services:
   app:
     build: .
     container_name: bazaar-app
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
     volumes:
       - bazaar_data:/data
     environment:
-      - NODE_ENV=production
-      - ADMIN_PASSWORD=admin1234
+      # Required. Set it in .env (see .env.example); the server refuses to start without it.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env (copy .env.example to .env)}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      EVENT_TITLE: ${EVENT_TITLE:-}
+      BENEFICIARY: ${BENEFICIARY:-}
     restart: unless-stopped
 
 volumes:

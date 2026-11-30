@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.vscode
+docs
+**/node_modules
+frontend/dist
+backend/public
+backend/data
+backend/test
+.env
+.env.*
+README.md
+CONTRIBUTING.md
