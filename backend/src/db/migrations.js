@@ -84,6 +84,40 @@ const migrations = [
             CREATE INDEX IF NOT EXISTS idx_auctions_status ON auctions(status);
         `);
     },
+
+    // 3. Register item donors and link existing provider names without losing auction history.
+    function registeredDonors(db) {
+        db.exec(`
+            CREATE TABLE donors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
+        addColumnIfMissing(db, 'items', 'donor_id', 'INTEGER REFERENCES donors(id)');
+        db.exec(`
+            INSERT INTO donors (name)
+            SELECT DISTINCT TRIM(provider) FROM items WHERE TRIM(provider) <> '';
+            UPDATE items SET donor_id = (SELECT id FROM donors WHERE name = TRIM(items.provider));
+            UPDATE items SET provider = (SELECT name FROM donors WHERE id = items.donor_id) WHERE donor_id IS NOT NULL;
+            CREATE INDEX idx_items_donor ON items(donor_id);
+        `);
+    },
+
+    // 4. Each donor chooses their own destination. Existing donors need individual setup.
+    function donorDonationDetails(db) {
+        addColumnIfMissing(db, 'donors', 'donation_mode', "TEXT CHECK(donation_mode IN ('SELF', 'BENEFICIARY'))");
+        addColumnIfMissing(db, 'donors', 'beneficiary', "TEXT NOT NULL DEFAULT ''");
+        addColumnIfMissing(db, 'donors', 'bank_name', "TEXT NOT NULL DEFAULT ''");
+        addColumnIfMissing(db, 'donors', 'bank_account', "TEXT NOT NULL DEFAULT ''");
+        addColumnIfMissing(db, 'donors', 'bank_holder', "TEXT NOT NULL DEFAULT ''");
+    },
+
+    // 5. Self-service donors belong to an authenticated account. Legacy donors stay unclaimed.
+    function donorOwnership(db) {
+        addColumnIfMissing(db, 'donors', 'owner_user_id', 'INTEGER REFERENCES users(id)');
+        db.exec('CREATE UNIQUE INDEX idx_donors_owner ON donors(owner_user_id)');
+    },
 ];
 
 function migrate(db) {

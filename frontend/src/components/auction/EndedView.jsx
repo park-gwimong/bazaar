@@ -1,20 +1,17 @@
 import React from 'react';
 import { formatWon } from '../../lib/format';
+import Icon from '../common/Icon';
 import Centered from './Centered';
 
-/** Shown to participants once the bazaar is over. */
-export default function EndedView({ totalDonation, beneficiary, onProfile }) {
+export default function EndedView({ totalDonation }) {
     return (
         <Centered>
-            <h1 className="text-4xl font-bold mb-4">바자회가 종료되었습니다</h1>
-            <p className="text-gray-400 mb-2">참여해주셔서 감사합니다!</p>
-            <p className="text-gray-300 mb-8">
-                모인 기부금 <b className="text-primary font-mono text-xl">{formatWon(totalDonation)}</b>
-                {beneficiary && <> 은 {beneficiary}에 전달됩니다.</>}
-            </p>
-            <button onClick={onProfile} className="bg-primary hover:bg-red-600 text-white font-bold px-6 py-3 rounded-xl">
-                내 낙찰 내역과 입금 계좌 보기
-            </button>
+            <span className="w-20 h-20 rounded-[28px] bg-primary/10 text-primary flex items-center justify-center mb-7"><Icon name="heart" size={38} /></span>
+            <span className="badge badge-blue mb-4">바자회 종료</span>
+            <h1 className="section-title">함께해서 더 따뜻했어요</h1>
+            <p className="section-description mb-8">마음을 나눠주신 모든 분께 감사드려요.</p>
+            <div className="panel p-8 w-full max-w-md mb-6"><p className="text-sm text-gray-500 mb-2">우리가 함께 모은 기부금</p><p className="price-number text-primary">{formatWon(totalDonation)}</p><p className="text-gray-600 text-sm mt-4">낙찰 내역에서 입금할 계좌와 금액을 확인해주세요.</p></div>
+            <a href="/history" className="btn btn-primary btn-lg w-full max-w-md">내 낙찰 내역과 입금 계좌 보기</a>
         </Centered>
     );
 }

@@ -43,10 +43,39 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
         res.json({ success: true });
     });
 
+    router.get('/settings', (req, res) => {
+        res.json({ settings: models.settings.getAdmin() });
+    });
+
     router.put('/settings', (req, res) => {
         models.settings.update(req.body);
         broadcaster.settings();
-        res.json({ settings: models.settings.getPublic() });
+        if (req.body?.designatedBeneficiary !== undefined) broadcaster.settlement();
+        res.json({ settings: models.settings.getAdmin() });
+    });
+
+    // --- Registered item donors ---
+    router.get('/donors', (req, res) => {
+        res.json({ donors: models.donors.list(), designatedBeneficiary: models.settings.getDesignatedBeneficiary() });
+    });
+    router.post('/donors', (req, res) => {
+        res.status(201).json({ donor: models.donors.create(req.body) });
+    });
+    router.put('/donors/:id', (req, res) => {
+        const donor = models.donors.update(Number(req.params.id), req.body);
+        broadcaster.auction();
+        broadcaster.settlement();
+        broadcaster.items();
+        res.json({ donor });
+    });
+    router.put('/donors/:id/owner', (req, res) => {
+        models.donors.setOwner(Number(req.params.id), (req.body || {}).userId);
+        broadcaster.settlement();
+        res.json({ success: true });
+    });
+    router.delete('/donors/:id', (req, res) => {
+        models.donors.remove(Number(req.params.id));
+        res.json({ success: true });
     });
 
     // --- Items ---
@@ -55,16 +84,22 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     });
 
     router.post('/items', (req, res) => {
-        res.status(201).json({ item: models.items.create(req.body) });
+        const item = models.items.create(req.body);
+        broadcaster.items();
+        res.status(201).json({ item });
     });
 
     router.post('/items/bulk', (req, res) => {
-        res.status(201).json({ count: models.items.createBulk((req.body || {}).items) });
+        const count = models.items.createBulk((req.body || {}).items);
+        broadcaster.items();
+        res.status(201).json({ count });
     });
 
     router.put('/items/:id', (req, res) => {
         const item = models.items.update(Number(req.params.id), req.body);
         broadcaster.auction();
+        broadcaster.settlement();
+        broadcaster.items();
         res.json({ item });
     });
 
@@ -72,6 +107,7 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
         const imageFile = models.items.remove(Number(req.params.id));
         imageStore.remove(imageFile);
         broadcaster.auction();
+        broadcaster.items();
         res.json({ success: true });
     });
 
@@ -87,6 +123,7 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
         }
         imageStore.remove(previous);
         broadcaster.auction();
+        broadcaster.items();
         res.json({ item: models.items.get(id) });
     });
 
@@ -94,6 +131,7 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
         const id = Number(req.params.id);
         imageStore.remove(models.items.setImage(id, null));
         broadcaster.auction();
+        broadcaster.items();
         res.json({ item: models.items.get(id) });
     });
 
@@ -131,8 +169,15 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     });
 
     router.put('/users/:id/paid', (req, res) => {
-        const updated = models.settlement.setUserPaid(Number(req.params.id), !!(req.body || {}).paid);
+        const updated = models.settlement.setUserPaid(Number(req.params.id), (req.body || {}).paid);
+        broadcaster.settlement();
         res.json({ updated });
+    });
+
+    router.put('/settlement/:auctionId/paid', (req, res) => {
+        const payment = models.settlement.setAuctionPaid(Number(req.params.auctionId), (req.body || {}).paid);
+        broadcaster.settlement();
+        res.json({ payment });
     });
 
     router.post('/users/:id/reset-pin', (req, res) => {
@@ -152,8 +197,15 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
                 user.paidAmount,
                 user.unpaidAmount,
                 user.unpaidAmount === 0 ? '입금 완료' : user.paidAmount > 0 ? '일부 입금' : '미입금',
+                user.wonItems.map((item) => `${item.title}: ${item.paidAt ? `입금 확인 (${item.paidAt})` : '미입금'}`).join(' / '),
+                user.wonItems.map((item) => {
+                    const donor = item.donor;
+                    const mode = donor?.donationMode === 'SELF' ? '자체 기부' : donor?.donationMode === 'BENEFICIARY' ? `바자회 지정 기부처: ${donor.beneficiary || '설정 전'}` : '기부 정보 미설정';
+                    const bank = donor?.bankAccount;
+                    return `${item.title}: ${item.provider} / ${mode} / ${bank ? `${bank.bank} ${bank.account} ${bank.holder}` : '계좌 미등록'}`;
+                }).join(' | '),
             ]);
-        const csv = toCsv(['이름', '낙찰 건수', '낙찰 물품', '총 금액', '입금 확인액', '미입금액', '상태'], rows);
+        const csv = toCsv(['이름', '낙찰 건수', '낙찰 물품', '총 금액', '입금 확인액', '미입금액', '상태', '물품별 입금 확인', '물품별 기부 방식·입금 계좌'], rows);
 
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', 'attachment; filename="settlement.csv"');

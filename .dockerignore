@@ -2,6 +2,8 @@
 .github
 .idea
 .vscode
+.ui-preview
+**/.npm-cache
 docs
 **/node_modules
 frontend/dist

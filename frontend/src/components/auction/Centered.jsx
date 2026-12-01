@@ -1,6 +1,5 @@
 import React from 'react';
 
-/** Full-height centered area used by the screens shown between auctions. */
 export default function Centered({ children }) {
-    return <div className="flex-1 flex flex-col items-center justify-center p-6 text-center overflow-y-auto">{children}</div>;
+    return <main id="main" className="page-container flex flex-col items-center justify-center text-center py-12 sm:py-20 min-h-[calc(100dvh-220px)]">{children}</main>;
 }

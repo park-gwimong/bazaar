@@ -1,27 +1,26 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useState } from 'react';
+import { formatWon } from '../../lib/format';
+import Icon from '../common/Icon';
 
-/** One donated item in the preview grid on the landing page. */
-export default function ItemCard({ item, index }) {
+const statusLabel = { NONE: '등록 완료', STANDBY: '다음 순서', RUNNING: '경매 중', CLOSED: '경매 종료' };
+
+export default function ItemCard({ item, showStatus = false }) {
+    const [failedImage, setFailedImage] = useState(null);
     return (
-        <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.05 * (index % 10) }}
-            className="bg-neutral-800/30 backdrop-blur-sm border border-white/5 rounded-xl overflow-hidden"
-        >
-            {item.imageUrl && <img src={item.imageUrl} alt="" loading="lazy" className="w-full h-40 object-cover" />}
+        <article className="item-card">
+            <div className="item-media">
+                {item.imageUrl && failedImage !== item.imageUrl ? <img src={item.imageUrl} alt={item.title} loading="lazy" onError={() => setFailedImage(item.imageUrl)} /> : <div className="item-placeholder"><Icon name="gift" /></div>}
+                <span className="badge absolute top-4 left-4 bg-white">{item.category || '기부 물품'}</span>
+            </div>
             <div className="p-5">
-                <h3 className="font-bold text-lg text-white mb-1 truncate">{item.title}</h3>
-                <div className="mb-2">
-                    <span className="text-xs bg-white/10 text-gray-400 px-2 py-0.5 rounded-full">{item.category || '미분류'}</span>
-                </div>
-                {item.description && <p className="text-sm text-gray-400 mb-2 line-clamp-2">{item.description}</p>}
-                <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold bg-white/10 px-2 py-0.5 rounded text-gray-300">기부자</span>
-                    <p className="text-sm text-gray-400 truncate flex-1">{item.provider}</p>
+                {showStatus && <span className={`badge mb-3 ${item.status === 'RUNNING' ? 'badge-green' : 'badge-blue'}`}>{statusLabel[item.status] || '등록 완료'}</span>}
+                <h3 className="font-bold text-lg leading-snug break-words">{item.title}</h3>
+                {item.description && <p className="text-sm text-gray-500 mt-2 line-clamp-2">{item.description}</p>}
+                <div className="flex items-end justify-between gap-3 mt-5 pt-4 border-t border-gray-100">
+                    <p className="text-sm text-gray-500 min-w-0 break-words"><span className="text-gray-700 font-medium">{item.provider}</span> 님의 나눔</p>
+                    <div className="text-right shrink-0"><p className="text-xs text-gray-500 mb-0.5">시작가</p><p className="font-bold text-primary font-mono">{formatWon(item.startPrice)}</p></div>
                 </div>
             </div>
-        </motion.div>
+        </article>
     );
 }

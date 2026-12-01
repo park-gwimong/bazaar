@@ -35,6 +35,7 @@ function createApp({ config, db }) {
 
     // Item images arrive as base64 JSON and need a larger body limit than everything else.
     app.use('/api/admin/items/:id/image', express.json({ limit: '4mb' }));
+    app.use('/api/user/items', express.json({ limit: '4mb' }));
     app.use(express.json({ limit: '1mb' }));
 
     app.use(

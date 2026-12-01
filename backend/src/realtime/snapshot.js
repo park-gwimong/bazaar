@@ -20,9 +20,9 @@ function buildAuctionSnapshot(models) {
     };
 }
 
-/** Event-wide settings (status, title, bank account, bidding rules). */
+/** Event-wide settings. Bank details stay behind authenticated endpoints. */
 function buildSettings(models) {
-    return { serverTime: Date.now(), ...models.settings.getPublic() };
+    return { serverTime: Date.now(), ...models.settings.getPublic(), designatedBeneficiaryName: models.settings.getDesignatedBeneficiary()?.name || '' };
 }
 
 /** Everything a client needs on load or reconnect. */

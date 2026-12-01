@@ -6,6 +6,14 @@ const { buildAuctionSnapshot, buildSettings } = require('./snapshot');
  */
 function createBroadcaster(io, models) {
     return {
+        // Catalogs and donor/admin item lists refresh without exposing account information.
+        items() {
+            io.emit('items:update');
+        },
+        // Invalidate authenticated settlement views without broadcasting participant details.
+        settlement() {
+            io.emit('settlement:update');
+        },
         /** Event-wide settings changed (status, title, timers, bank account). */
         settings() {
             io.emit('settings:update', buildSettings(models));

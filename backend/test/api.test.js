@@ -31,11 +31,14 @@ test('admin routes require an admin session', async () => {
     assert.equal(wrong.data.code, 'INVALID_PASSWORD');
 });
 
-test('participants cannot enter before the bazaar opens', async () => {
+test('participants can register before the bazaar opens, but cannot bid yet', async () => {
     const guest = server.client();
     const res = await guest('POST', '/api/public/enter', { name: '일찍온사람', pin: '1234' });
-    assert.equal(res.status, 409);
-    assert.equal(res.data.code, 'BAZAAR_NOT_OPEN');
+    assert.equal(res.status, 200);
+    assert.equal(res.data.user.name, '일찍온사람');
+    const bid = await guest('POST', '/api/user/bids', { auctionId: 1, amount: 1000 });
+    assert.equal(bid.status, 409);
+    assert.equal(bid.data.code, 'BAZAAR_NOT_LIVE');
 });
 
 test('full flow: enter, bid as yourself only, win, settle', async () => {

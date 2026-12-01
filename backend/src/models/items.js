@@ -8,6 +8,7 @@ const serializeItem = (row) =>
         title: row.title,
         startPrice: row.start_price,
         provider: row.provider,
+        donorId: row.donor_id || null,
         category: row.category || null,
         description: row.description || null,
         imageUrl: row.image_path ? `/uploads/${row.image_path}` : null,
@@ -16,14 +17,18 @@ const serializeItem = (row) =>
 
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 
-/** Validates and normalises item input from the admin form or a CSV import. */
+/** Shared validation for donor/admin registration and CSV imports. */
 function parseItemInput(input = {}) {
     const title = text(input.title, 100);
     const provider = text(input.provider, 50);
+    const donorId = input.donorId == null || input.donorId === '' ? null : Number(input.donorId);
     const startPrice = Number(input.startPrice);
 
     if (!title) throw badRequest('ITEM_TITLE_REQUIRED', '물품명을 입력해주세요.');
-    if (!provider) throw badRequest('ITEM_PROVIDER_REQUIRED', '기부자를 입력해주세요.');
+    if (donorId !== null && (!Number.isSafeInteger(donorId) || donorId <= 0)) {
+        throw badRequest('ITEM_DONOR_INVALID', '등록된 기부자를 선택해주세요.');
+    }
+    if (!provider && donorId === null) throw badRequest('ITEM_PROVIDER_REQUIRED', '기부자를 선택하거나 등록해주세요.');
     if (!Number.isInteger(startPrice) || startPrice < 0 || startPrice > MAX_BID_AMOUNT) {
         throw badRequest(
             'ITEM_PRICE_INVALID',
@@ -34,13 +39,14 @@ function parseItemInput(input = {}) {
     return {
         title,
         provider,
+        donorId,
         startPrice,
         category: text(input.category, 30) || null,
         description: text(input.description, 500) || null,
     };
 }
 
-module.exports = (db) => {
+module.exports = (db, donors) => {
     const getRow = (id) => db.prepare('SELECT * FROM items WHERE id = ?').get(id);
     const requireRow = (id) => {
         const row = getRow(id);
@@ -48,13 +54,16 @@ module.exports = (db) => {
         return row;
     };
 
-    const insert = (item) =>
-        db
+    const resolveDonor = (item) => item.donorId ? donors.get(item.donorId) : donors.findOrCreate(item.provider);
+    const insert = (item, imageFile = null) => {
+        const donor = resolveDonor(item);
+        return db
             .prepare(
-                `INSERT INTO items (title, start_price, provider, category, description, status)
-                 VALUES (?, ?, ?, ?, ?, '${ITEM_STATUS.NONE}')`
+                `INSERT INTO items (title, start_price, provider, donor_id, category, description, image_path, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, '${ITEM_STATUS.NONE}')`
             )
-            .run(item.title, item.startPrice, item.provider, item.category, item.description);
+            .run(item.title, item.startPrice, donor.name, donor.id, item.category, item.description, imageFile);
+    };
 
     return {
         get: (id) => serializeItem(getRow(id)),
@@ -118,8 +127,17 @@ module.exports = (db) => {
             };
         },
 
-        create(input) {
-            const result = insert(parseItemInput(input));
+        /** The caller must resolve donorId from the authenticated account for self-service lists. */
+        listForDonor(donorId, cursor, limit = 9) {
+            const size = Math.min(Math.max(parseInt(limit, 10) || 9, 1), 50);
+            const rows = cursor
+                ? db.prepare('SELECT * FROM items WHERE donor_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(donorId, cursor, size + 1)
+                : db.prepare('SELECT * FROM items WHERE donor_id = ? ORDER BY id DESC LIMIT ?').all(donorId, size + 1);
+            return { items: rows.slice(0, size).map(serializeItem), nextCursor: rows.length > size ? rows[size - 1].id : null };
+        },
+
+        create(input, imageFile = null) {
+            const result = db.transaction(() => insert(parseItemInput(input), imageFile))();
             return serializeItem(getRow(result.lastInsertRowid));
         },
 
@@ -137,7 +155,11 @@ module.exports = (db) => {
                     throw badRequest(err.code || 'ITEM_INVALID', `${index + 1}번째 물품: ${err.message}`);
                 }
             });
-            db.transaction(() => parsed.forEach(insert))();
+            db.transaction(() => parsed.forEach((item, index) => {
+                try { insert(item); } catch (err) {
+                    throw badRequest(err.code || 'ITEM_INVALID', `${index + 1}번째 물품: ${err.message}`);
+                }
+            }))();
             return parsed.length;
         },
 
@@ -148,9 +170,12 @@ module.exports = (db) => {
             if (auctioned && next.startPrice !== row.start_price) {
                 throw conflict('ITEM_PRICE_LOCKED', '경매가 진행 중이거나 종료된 물품은 시작가를 변경할 수 없습니다.');
             }
-            db.prepare(
-                'UPDATE items SET title = ?, start_price = ?, provider = ?, category = ?, description = ? WHERE id = ?'
-            ).run(next.title, next.startPrice, next.provider, next.category, next.description, id);
+            db.transaction(() => {
+                const donor = resolveDonor(next);
+                db.prepare(
+                    'UPDATE items SET title = ?, start_price = ?, provider = ?, donor_id = ?, category = ?, description = ? WHERE id = ?'
+                ).run(next.title, next.startPrice, donor.name, donor.id, next.category, next.description, id);
+            })();
             return serializeItem(getRow(id));
         },
 

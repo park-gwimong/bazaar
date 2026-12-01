@@ -11,7 +11,6 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env (copy .env.example to .env)}
       SESSION_SECRET: ${SESSION_SECRET:-}
       EVENT_TITLE: ${EVENT_TITLE:-}
-      BENEFICIARY: ${BENEFICIARY:-}
     restart: unless-stopped
 
 volumes:

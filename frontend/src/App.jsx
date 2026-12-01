@@ -1,33 +1,35 @@
 import React, { useEffect } from 'react';
 import useBazaarState from './hooks/useBazaarState';
-import LandingPage from './pages/LandingPage';
-import AuctionPage from './pages/AuctionPage';
+import ParticipantPage from './pages/ParticipantPage';
 import AdminPage from './pages/AdminPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 
-const isAdminRoute = window.location.pathname.startsWith('/admin');
+const path = window.location.pathname.replace(/\/+$/, '') || '/';
+const isAdminRoute = path.startsWith('/admin');
+const pageNames = { '/': '홈', '/items': '기부 물품', '/items/mine': '내 기부 물품', '/history': '낙찰 내역', '/auction': '경매' };
 
 export default function App() {
     const { state, lastEvent, failed, refresh, setUser } = useBazaarState();
 
     useEffect(() => {
-        if (state?.eventTitle) document.title = state.eventTitle;
+        if (state?.eventTitle) document.title = `${isAdminRoute ? '운영자' : pageNames[path] || '페이지 없음'} · ${state.eventTitle}`;
     }, [state?.eventTitle]);
 
     if (!state) {
         return (
-            <div className="flex flex-col items-center justify-center gap-4 h-screen bg-black text-white">
+            <main className="flex flex-col items-center justify-center gap-4 min-h-[100dvh] p-6 text-center">
                 {failed ? (
                     <>
-                        <p className="text-gray-300">서버에 연결할 수 없습니다.</p>
-                        <button onClick={refresh} className="bg-primary px-5 py-2 rounded-lg font-bold">
+                        <h1 className="text-xl font-bold">연결을 잠시 확인해주세요</h1>
+                        <p className="text-gray-500">서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.</p>
+                        <button onClick={refresh} className="btn btn-primary">
                             다시 시도
                         </button>
                     </>
                 ) : (
-                    <p className="text-gray-400 animate-pulse">불러오는 중...</p>
+                    <div role="status" className="flex items-center gap-3 text-gray-500"><span className="loading-spinner" />바자회를 준비하고 있어요</div>
                 )}
-            </div>
+            </main>
         );
     }
 
@@ -35,9 +37,5 @@ export default function App() {
         return state.isAdmin ? <AdminPage state={state} refresh={refresh} /> : <AdminLoginPage onLogin={refresh} />;
     }
 
-    if (state.currentUser && state.bazaarStatus !== 'SCHEDULED') {
-        return <AuctionPage state={state} lastEvent={lastEvent} refresh={refresh} setUser={setUser} />;
-    }
-
-    return <LandingPage state={state} onEntered={setUser} />;
+    return <ParticipantPage path={path} state={state} lastEvent={lastEvent} refresh={refresh} setUser={setUser} />;
 }

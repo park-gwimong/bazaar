@@ -13,10 +13,7 @@ const KEYS = {
     auctionDuration: 'AUCTION_DURATION',
     bidIncrement: 'BID_INCREMENT',
     eventTitle: 'EVENT_TITLE',
-    beneficiary: 'BENEFICIARY',
-    bankName: 'BANK_NAME',
-    bankAccount: 'BANK_ACCOUNT',
-    bankHolder: 'BANK_HOLDER',
+    designatedBeneficiary: 'DESIGNATED_BENEFICIARY',
     sessionSecret: 'SESSION_SECRET',
 };
 
@@ -43,20 +40,16 @@ module.exports = (db, defaults = {}) => {
     const getStatus = () => get(KEYS.status) || BAZAAR_STATUS.SCHEDULED;
     const getAuctionDuration = () => parseInt(get(KEYS.auctionDuration), 10) || DEFAULT_AUCTION_DURATION_SECONDS;
     const getBidIncrement = () => parseInt(get(KEYS.bidIncrement), 10) || DEFAULT_BID_INCREMENT;
-
-    const getBankAccount = () => {
-        const bank = get(KEYS.bankName) || defaults.bankName || '';
-        const account = get(KEYS.bankAccount) || defaults.bankAccount || '';
-        const holder = get(KEYS.bankHolder) || defaults.bankHolder || '';
-        // Never show a placeholder account: people would send money to it.
-        return account ? { bank, account, holder } : null;
+    const getDesignatedBeneficiary = () => {
+        const value = get(KEYS.designatedBeneficiary);
+        return value ? JSON.parse(value) : null;
     };
 
     return {
         getStatus,
         getAuctionDuration,
         getBidIncrement,
-        getBankAccount,
+        getDesignatedBeneficiary,
 
         setStatus(status) {
             if (!Object.values(BAZAAR_STATUS).includes(status)) {
@@ -71,17 +64,41 @@ module.exports = (db, defaults = {}) => {
                 bazaarStatus: getStatus(),
                 startTime: get(KEYS.startTime),
                 eventTitle: get(KEYS.eventTitle) || defaults.eventTitle || '자선 바자회',
-                beneficiary: get(KEYS.beneficiary) || defaults.beneficiary || '',
                 auctionDuration: getAuctionDuration(),
                 bidIncrement: getBidIncrement(),
                 maxBidAmount: MAX_BID_AMOUNT,
-                bankAccount: getBankAccount(),
             };
+        },
+
+        getAdmin() {
+            return { ...this.getPublic(), designatedBeneficiary: getDesignatedBeneficiary() };
         },
 
         /** Partial update from the admin dashboard. Only provided fields change. */
         update(input = {}) {
             const changes = [];
+            if (['donationMode', 'beneficiary', 'bankAccount'].some((key) => input[key] !== undefined)) {
+                throw badRequest('DONATION_SETTINGS_MOVED', '기부 방식과 입금 계좌는 기부자 메뉴에서 각각 설정해주세요.');
+            }
+            if (input.designatedBeneficiary !== undefined) {
+                const name = String(input.designatedBeneficiary?.name ?? '').trim();
+                if (!name || name.length > 80) {
+                    throw badRequest('BENEFICIARY_REQUIRED', '바자회 지정 기부처 이름을 1~80자로 입력해주세요.');
+                }
+                const account = input.designatedBeneficiary?.bankAccount;
+                const bankAccount = {
+                    bank: String(account?.bank ?? '').trim(),
+                    account: String(account?.account ?? '').trim(),
+                    holder: String(account?.holder ?? '').trim(),
+                };
+                if (!bankAccount.bank || !bankAccount.account || !bankAccount.holder) {
+                    throw badRequest('BANK_ACCOUNT_REQUIRED', '지정 기부처의 은행명, 계좌번호, 예금주를 모두 입력해주세요.');
+                }
+                if (bankAccount.bank.length > 30 || bankAccount.account.length > 40 || bankAccount.holder.length > 30) {
+                    throw badRequest('BANK_ACCOUNT_INVALID', '은행명·예금주는 30자, 계좌번호는 40자 이내로 입력해주세요.');
+                }
+                changes.push([KEYS.designatedBeneficiary, JSON.stringify({ name, bankAccount })]);
+            }
 
             if (input.startTime !== undefined) {
                 const date = new Date(input.startTime);
@@ -106,15 +123,6 @@ module.exports = (db, defaults = {}) => {
                 const title = cleanText(input.eventTitle, 80);
                 if (!title) throw badRequest('INVALID_TITLE', '행사명을 입력해주세요.');
                 changes.push([KEYS.eventTitle, title]);
-            }
-            if (input.beneficiary !== undefined) {
-                changes.push([KEYS.beneficiary, cleanText(input.beneficiary, 80)]);
-            }
-            if (input.bankAccount !== undefined) {
-                const { bank, account, holder } = input.bankAccount || {};
-                changes.push([KEYS.bankName, cleanText(bank, 30)]);
-                changes.push([KEYS.bankAccount, cleanText(account, 40)]);
-                changes.push([KEYS.bankHolder, cleanText(holder, 30)]);
             }
 
             db.transaction(() => changes.forEach(([key, value]) => set(key, value)))();

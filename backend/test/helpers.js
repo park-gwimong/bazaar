@@ -65,6 +65,7 @@ async function startTestServer() {
 
     return {
         baseUrl,
+        uploadDir: config.uploadDir,
         models: application.models,
         client: () => createClient(baseUrl),
         async close() {

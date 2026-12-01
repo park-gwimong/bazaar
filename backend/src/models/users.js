@@ -12,10 +12,25 @@ const normalizeName = (name) => {
 };
 
 const toPublic = (row) => (row ? { id: row.id, name: row.name } : null);
+const normalizePin = (rawPin) => {
+    const pin = String(rawPin ?? '');
+    if (!PIN_PATTERN.test(pin)) throw badRequest('PIN_INVALID', 'PIN은 숫자 4자리로 입력해주세요.');
+    return pin;
+};
 
 module.exports = (db) => ({
     get(id) {
         return toPublic(db.prepare('SELECT id, name FROM users WHERE id = ?').get(id));
+    },
+
+    register(rawName, rawPin) {
+        const name = normalizeName(rawName);
+        const pin = normalizePin(rawPin);
+        if (db.prepare('SELECT 1 FROM users WHERE name = ?').get(name)) {
+            throw conflict('NAME_TAKEN', '이미 등록된 이름이에요. 기존 계정으로 로그인하거나, 동명이인이라면 이름 뒤에 소속을 붙여주세요.');
+        }
+        const result = db.prepare('INSERT INTO users (name, pin_hash) VALUES (?, ?)').run(name, hashPin(pin));
+        return { id: Number(result.lastInsertRowid), name };
     },
 
     /**
@@ -24,13 +39,13 @@ module.exports = (db) => ({
      * - Known name: the PIN must match (this is how you get back in from another device).
      * - Known name without a PIN (created before PINs existed, or reset by an admin): claims it.
      */
-    enter(rawName, rawPin) {
+    enter(rawName, rawPin, { allowCreate = true } = {}) {
         const name = normalizeName(rawName);
-        const pin = String(rawPin ?? '');
-        if (!PIN_PATTERN.test(pin)) throw badRequest('PIN_INVALID', 'PIN은 숫자 4자리로 입력해주세요.');
+        const pin = normalizePin(rawPin);
 
         const existing = db.prepare('SELECT * FROM users WHERE name = ?').get(name);
         if (!existing) {
+            if (!allowCreate) throw unauthorized('ACCOUNT_NOT_FOUND', '등록된 이름이 없어요. 처음이라면 먼저 등록해주세요.');
             const result = db.prepare('INSERT INTO users (name, pin_hash) VALUES (?, ?)').run(name, hashPin(pin));
             return { user: { id: Number(result.lastInsertRowid), name }, created: true };
         }

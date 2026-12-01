@@ -14,7 +14,7 @@ test('a brand-new database serves state and accepts a bulk import', () => {
     const state = buildFullState(models);
     assert.equal(state.bazaarStatus, 'SCHEDULED');
     assert.equal(state.activeAuction, null);
-    assert.equal(state.bankAccount, null, 'no placeholder bank account is shown');
+    assert.equal(state.bankAccount, undefined, 'donor accounts are not exposed in public state');
 
     const count = models.items.createBulk([
         { title: 'A', provider: 'P', startPrice: 1000, category: '생활' },

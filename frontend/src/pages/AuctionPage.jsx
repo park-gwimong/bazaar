@@ -1,58 +1,32 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import EndedView from '../components/auction/EndedView';
-import Header from '../components/auction/Header';
 import LiveAuction from '../components/auction/LiveAuction';
-import ProfileModal from '../components/auction/ProfileModal';
-import RankingModal from '../components/auction/RankingModal';
+import Centered from '../components/auction/Centered';
+import Icon from '../components/common/Icon';
+import { formatDate } from '../lib/format';
 import ResultView from '../components/auction/ResultView';
 import WaitingView from '../components/auction/WaitingView';
 
-export default function AuctionPage({ state, lastEvent, refresh, setUser }) {
+export default function AuctionPage({ state, lastEvent, refresh }) {
     const { currentUser: user, bazaarStatus, activeAuction, standbyItem, lastResult } = state;
-    const [modal, setModal] = useState(null); // 'profile' | 'ranking' | null
 
     // Celebrate when an auction just ended and this participant won it.
     const wonAt = lastEvent?.type === 'end' && lastResult?.winner?.id === user.id ? lastEvent.at : null;
     useEffect(() => {
-        if (wonAt) confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        if (wonAt) confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, disableForReducedMotion: true });
     }, [wonAt]);
 
-    let content;
-    if (bazaarStatus === 'ENDED') {
-        content = <EndedView totalDonation={state.totalDonation} beneficiary={state.beneficiary} onProfile={() => setModal('profile')} />;
-    } else if (activeAuction) {
-        content = <LiveAuction active={activeAuction} user={user} state={state} lastEvent={lastEvent} refresh={refresh} />;
-    } else if (lastResult) {
-        content = <ResultView result={lastResult} user={user} />;
-    } else {
-        content = <WaitingView standbyItem={standbyItem} />;
+    if (bazaarStatus === 'SCHEDULED') {
+        return <Centered><Icon name="calendar" size={40} className="text-primary mb-6" /><span className="badge badge-blue mb-4">경매 시작 전</span><h1 className="section-title">곧 나눔이 시작돼요</h1><p className="section-description">{state.startTime ? `${formatDate(state.startTime)} 시작 예정이에요.` : '운영진이 경매를 준비하고 있어요.'}</p><p className="text-sm text-gray-500 mt-2 mb-8">기부 물품을 먼저 둘러보며 기다려주세요.</p><a href="/items" className="btn btn-primary">기부 물품 둘러보기</a></Centered>;
     }
-
-    return (
-        <div className="h-[100dvh] bg-black text-white font-sans flex flex-col pt-14 md:pt-16 overflow-hidden">
-            <Header
-                user={user}
-                totalDonation={state.totalDonation}
-                onRanking={() => setModal('ranking')}
-                onProfile={() => setModal('profile')}
-            />
-
-            <AnimatePresence>
-                {modal === 'ranking' && <RankingModal user={user} onClose={() => setModal(null)} />}
-                {modal === 'profile' && (
-                    <ProfileModal
-                        user={user}
-                        bankAccount={state.bankAccount}
-                        onRenamed={setUser}
-                        onLoggedOut={() => setUser(null)}
-                        onClose={() => setModal(null)}
-                    />
-                )}
-            </AnimatePresence>
-
-            {content}
-        </div>
-    );
+    if (bazaarStatus === 'ENDED') {
+        return <EndedView totalDonation={state.totalDonation} />;
+    } else if (activeAuction) {
+        return <LiveAuction active={activeAuction} user={user} state={state} lastEvent={lastEvent} refresh={refresh} />;
+    } else if (lastResult) {
+        return <ResultView result={lastResult} user={user} />;
+    } else {
+        return <WaitingView standbyItem={standbyItem} />;
+    }
 }

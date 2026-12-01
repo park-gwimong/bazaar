@@ -1,0 +1,46 @@
+import React, { useEffect, useState } from 'react';
+import MainHeader from '../components/common/MainHeader';
+import ProfileModal from '../components/auction/ProfileModal';
+import RankingModal from '../components/auction/RankingModal';
+import EnterForm from '../components/landing/EnterForm';
+import ScrollToTopButton from '../components/landing/ScrollToTopButton';
+import Icon from '../components/common/Icon';
+import LandingPage from './LandingPage';
+import ItemsPage from './ItemsPage';
+import HistoryPage from './HistoryPage';
+import AuctionPage from './AuctionPage';
+
+const loginCopy = {
+    '/items/mine': ['내 기부 물품', '로그인하면 내가 기부한 물품을 확인하고 새로운 물품을 등록할 수 있어요.'],
+    '/history': ['낙찰 내역', '로그인하면 나의 낙찰 물품과 입금할 계좌, 입금 확인 상태를 확인할 수 있어요.'],
+    '/auction': ['경매', '등록한 계정으로 로그인하고 경매에 함께해요.'],
+};
+
+export default function ParticipantPage({ path, state, lastEvent, refresh, setUser }) {
+    const [modal, setModal] = useState(null);
+    const user = state.currentUser;
+    const homeShowsAuction = path === '/' && !!user && state.bazaarStatus !== 'SCHEDULED';
+    const onProfile = () => setModal('profile');
+    useEffect(() => {
+        if (homeShowsAuction) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }, [homeShowsAuction, state.bazaarStatus]);
+    let content;
+    if (!user && loginCopy[path]) {
+        const [title, description] = loginCopy[path];
+        content = <main id="main" className="page-container py-10 sm:py-12"><h1 className="section-title">{title}</h1><p className="section-description">{description}</p><section className="panel p-6 sm:p-8 max-w-md mt-8" aria-labelledby="login-title"><Icon name="user" size={30} className="text-primary mb-4" /><h2 id="login-title" className="font-bold text-lg mb-2">먼저 로그인해주세요</h2><p className="text-sm text-gray-500 mb-6">{state.bazaarStatus === 'ENDED' ? '등록했던 이름과 PIN으로 로그인해주세요.' : '처음이라면 참여자 또는 기부자로 등록할 수 있어요.'}</p><EnterForm ended={state.bazaarStatus === 'ENDED'} designatedBeneficiaryName={state.designatedBeneficiaryName} onEntered={setUser} /></section></main>;
+    } else if (homeShowsAuction) content = <AuctionPage state={state} lastEvent={lastEvent} refresh={refresh} />;
+    else if (path === '/') content = <LandingPage state={state} onEntered={setUser} />;
+    else if (path === '/items' || path === '/items/mine') content = <ItemsPage key={user?.id || 'guest'} mine={path === '/items/mine'} onProfile={onProfile} />;
+    else if (path === '/history') content = <HistoryPage key={user.id} />;
+    else if (path === '/auction') content = <AuctionPage state={state} lastEvent={lastEvent} refresh={refresh} />;
+    else content = <main id="main" className="page-container empty-state"><h1 className="section-title">페이지를 찾을 수 없어요</h1><a className="btn btn-primary" href="/">홈으로 이동</a></main>;
+    return <div className="min-h-[100dvh] flex flex-col">
+        <a href="#main" className="skip-link">본문으로 바로가기</a>
+        <MainHeader path={path} user={user} totalDonation={state.totalDonation} bazaarStatus={state.bazaarStatus} onProfile={onProfile} onRanking={() => setModal('ranking')} />
+        <div className="flex-1">{content}</div>
+        <footer className="border-t"><div className="page-container py-6 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500"><span className="font-semibold break-words">{state.eventTitle}</span><a className="nav-link" href="/admin">운영자</a></div></footer>
+        <ScrollToTopButton />
+        {modal === 'profile' && user && <ProfileModal user={user} onRenamed={setUser} onLoggedOut={() => { setModal(null); setUser(null); }} onClose={() => setModal(null)} />}
+        {modal === 'ranking' && user && <RankingModal user={user} onClose={() => setModal(null)} />}
+    </div>;
+}

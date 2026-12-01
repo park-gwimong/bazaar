@@ -3,8 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { api, errorCode, errorMessage } from '../../api';
 import useCountdown from '../../hooks/useCountdown';
 import { formatNumber, formatTime, formatWon } from '../../lib/format';
+import Icon from '../common/Icon';
 
-/** Shows `content` for `durationMs` each time `trigger` changes to a truthy value. */
 function useFlash(trigger, durationMs) {
     const [visible, setVisible] = useState(false);
     useEffect(() => {
@@ -16,55 +16,40 @@ function useFlash(trigger, durationMs) {
     return visible;
 }
 
-function Timer({ endsAt, clockOffset }) {
-    const ms = useCountdown(endsAt, clockOffset);
-    const seconds = Math.ceil(ms / 1000);
-    const urgent = seconds <= 5;
-
-    if (ms <= 0) return <div className="font-bold text-red-400 animate-pulse">마감 처리 중...</div>;
-
-    return (
-        <motion.div
-            role="timer"
-            aria-label={`남은 시간 ${formatTime(seconds)}`}
-            animate={urgent ? { scale: [1, 1.1, 1] } : { scale: 1 }}
-            transition={urgent ? { duration: 0.5, repeat: Infinity, ease: 'easeInOut' } : {}}
-            className={`font-mono text-4xl md:text-5xl font-black tracking-tighter ${
-                urgent ? 'text-red-500' : seconds <= 30 ? 'text-red-400' : 'text-white'
-            }`}
-        >
-            {formatTime(seconds)}
-        </motion.div>
-    );
-}
-
-function BidForm({ auctionId, minNext, increment, maxBidAmount, onRejected }) {
+function BidForm({ auctionId, minNext, increment, maxBidAmount, ended, onRejected }) {
     const [amount, setAmount] = useState(String(minNext));
     const [error, setError] = useState('');
     const [pending, setPending] = useState(false);
+    const [submitted, setSubmitted] = useState(false);
+    const input = useRef(null);
+    const atLimit = minNext > maxBidAmount;
+    const unavailable = pending || ended || atLimit;
 
-    // Keep the input at a valid bid as the price moves.
     useEffect(() => {
-        setAmount((current) => (parseInt(current || '0', 10) < minNext ? String(minNext) : current));
+        setAmount((current) => parseInt(current || '0', 10) < minNext ? String(minNext) : current);
     }, [minNext]);
 
     const add = (delta) => {
-        const next = Math.min(maxBidAmount, Math.max(parseInt(amount || '0', 10) + delta, minNext));
-        setAmount(String(next));
+        setAmount(String(Math.min(maxBidAmount, Math.max(parseInt(amount || '0', 10) + delta, minNext))));
         setError('');
+        setSubmitted(false);
     };
-
     const submit = async (event) => {
         event.preventDefault();
-        const value = parseInt(amount, 10);
-        if (!value) return setError('입찰 금액을 입력해주세요.');
-        if (value < minNext) return setError(`${formatWon(minNext)} 이상으로 입찰해주세요.`);
-        if (value > maxBidAmount) return setError(`최대 입찰 금액은 ${formatWon(maxBidAmount)}입니다.`);
-
+        if (unavailable) return;
+        const value = Number(amount);
+        const message = !value ? '입찰 금액을 입력해주세요.' : value < minNext ? `${formatWon(minNext)} 이상으로 입찰해주세요.` : value > maxBidAmount ? `최대 입찰 금액은 ${formatWon(maxBidAmount)}입니다.` : '';
+        if (message) {
+            setError(message);
+            input.current.focus();
+            return;
+        }
         setPending(true);
         setError('');
+        setSubmitted(false);
         try {
             await api.placeBid(auctionId, value);
+            setSubmitted(true);
         } catch (err) {
             setError(errorMessage(err));
             onRejected(errorCode(err));
@@ -74,200 +59,85 @@ function BidForm({ auctionId, minNext, increment, maxBidAmount, onRejected }) {
     };
 
     return (
-        <div className="w-full max-w-sm">
-            <div className="mb-3 flex gap-2">
-                {[1, 5, 10].map((multiplier) => (
-                    <button
-                        key={multiplier}
-                        type="button"
-                        onClick={() => add(increment * multiplier)}
-                        className="flex-1 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg py-2 text-sm font-bold transition-colors"
-                    >
-                        +{formatNumber(increment * multiplier)}
-                    </button>
-                ))}
+        <form noValidate onSubmit={submit} aria-busy={pending}>
+            <label htmlFor="bid-amount" className="field-label">입찰할 금액</label>
+            <div className="relative">
+                <input ref={input} id="bid-amount" type="text" inputMode="numeric" className="field text-xl font-bold font-mono pr-12" value={amount} disabled={unavailable} aria-invalid={!!error} aria-describedby={`bid-help${error ? ' bid-error' : ''}`} onChange={(event) => { setAmount(event.target.value.replace(/\D/g, '').slice(0, String(maxBidAmount).length)); setSubmitted(false); }} />
+                <span className="absolute right-4 top-3.5 text-gray-500">원</span>
             </div>
-            <form onSubmit={submit}>
-                <div className="flex gap-2">
-                    <input
-                        type="text"
-                        inputMode="numeric"
-                        aria-label="입찰 금액"
-                        className="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white focus:border-primary focus:outline-none text-lg font-mono"
-                        value={amount}
-                        onChange={(event) => setAmount(event.target.value.replace(/\D/g, '').slice(0, String(maxBidAmount).length))}
-                    />
-                    <button
-                        type="submit"
-                        disabled={pending}
-                        className="bg-primary hover:bg-red-600 text-white font-bold px-6 py-3 rounded-xl transition-transform active:scale-95 disabled:opacity-50 shrink-0"
-                    >
-                        {pending ? '입찰 중' : '입찰하기'}
-                    </button>
-                </div>
-                <p className="text-xs text-gray-500 mt-2">
-                    최소 입찰가 {formatWon(minNext)} · 인상 단위 {formatWon(increment)}
-                </p>
-                {error && <p className="text-red-500 text-sm font-medium mt-1" role="alert">{error}</p>}
-            </form>
-        </div>
+            <div className="grid grid-cols-3 gap-2 mt-3 mb-4">{[1, 5, 10].map((multiplier) => <button key={multiplier} type="button" disabled={unavailable} onClick={() => add(increment * multiplier)} className="btn btn-secondary px-1">+{formatNumber(increment * multiplier)}원</button>)}</div>
+            <button type="submit" disabled={unavailable} className="btn btn-primary btn-lg w-full">{pending ? '입찰 중...' : ended ? '마감 결과를 확인하고 있어요' : atLimit ? '최대 입찰 금액에 도달했어요' : `${formatWon(Number(amount) || 0)} 입찰하기`}</button>
+            <p id="bid-help" className="field-help text-center">최소 {formatWon(minNext)} · 인상 단위 {formatWon(increment)}</p>
+            <div className="min-h-7" aria-live="polite">{error ? <p id="bid-error" className="field-error" role="alert">{error}</p> : submitted && <p className="text-sm text-primary mt-2 flex items-center justify-center gap-1"><Icon name="check" size={16} />입찰했어요. 실시간 순위를 확인해주세요.</p>}</div>
+        </form>
     );
 }
 
 function BidFeed({ bids, userId }) {
     return (
-        <div className="w-full md:flex-1 bg-neutral-950 p-4 md:p-6 flex flex-col min-h-0 flex-1 md:h-full overflow-hidden">
-            <h3 className="text-gray-500 font-bold tracking-widest text-xs md:text-sm mb-3">실시간 입찰 현황</h3>
-            <div className="flex-1 space-y-2 md:space-y-3 overflow-y-auto pr-1">
-                {bids.length === 0 && <p className="text-gray-600 text-sm">아직 입찰이 없습니다. 첫 입찰자가 되어보세요!</p>}
-                <AnimatePresence initial={false}>
-                    {bids.map((bid, index) => (
-                        <motion.div
-                            key={bid.userId}
-                            layout
-                            initial={{ opacity: 0, x: 30 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                            className={`p-3 md:p-4 rounded-xl flex justify-between items-center gap-3 ${
-                                index === 0 ? 'bg-primary/20 border-2 border-primary' : 'bg-neutral-900 border border-neutral-800'
-                            }`}
-                        >
-                            <div className="flex items-center gap-3 min-w-0">
-                                <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-bold text-xs ${
-                                    index === 0 ? 'bg-primary text-white' : 'bg-neutral-700 text-gray-300'
-                                }`}>
-                                    {bid.userName.charAt(0).toUpperCase()}
-                                </div>
-                                <p className={`font-bold truncate ${index === 0 ? 'text-white' : 'text-gray-300'}`}>
-                                    {bid.userName} {bid.userId === userId && '(나)'}
-                                    {index === 0 && <span className="ml-2 text-[10px] bg-primary text-white px-1.5 py-0.5 rounded-full">최고가</span>}
-                                </p>
-                            </div>
-                            <div className={`font-mono font-bold text-lg shrink-0 ${index === 0 ? 'text-white' : 'text-gray-300'}`}>
-                                {formatNumber(bid.amount)}
-                            </div>
-                        </motion.div>
-                    ))}
-                </AnimatePresence>
-            </div>
-        </div>
+        <aside className="panel bid-feed" aria-labelledby="bid-feed-title">
+            <div className="flex items-center justify-between gap-3 mb-2"><h2 id="bid-feed-title" className="text-lg font-bold">실시간 입찰</h2><span className="badge badge-blue">{bids.length}명 참여</span></div>
+            <p className="text-sm text-gray-500 mb-4">참가자별 가장 높은 입찰 금액이에요.</p>
+            {bids.length === 0 ? <div className="empty-state py-12"><Icon name="gift" size={32} /><p className="text-sm">첫 번째 나눔의 주인공이 되어보세요.</p></div> : (
+                <ol className="bid-list">
+                    <AnimatePresence initial={false}>
+                        {bids.map((bid, index) => <motion.li key={bid.userId} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }} className="bid-row">
+                            <div className="flex items-center gap-3 min-w-0"><span className="avatar">{index + 1}</span><div className="min-w-0"><p className="font-semibold truncate">{bid.userName}{bid.userId === userId && <span className="text-primary ml-1 text-xs">나</span>}</p>{index === 0 && <span className="text-xs text-primary">현재 최고 입찰자</span>}</div></div>
+                            <span className={`font-bold font-mono text-sm shrink-0 ${index === 0 ? 'text-primary' : 'text-gray-700'}`}>{formatWon(bid.amount)}</span>
+                        </motion.li>)}
+                    </AnimatePresence>
+                </ol>
+            )}
+            <div className="flex gap-2 text-xs text-gray-500 mt-5 pt-4 border-t border-gray-100"><Icon name="info" size={16} className="shrink-0 mt-0.5" /><p>마감 5초 전 입찰이 들어오면 남은 시간이 자동으로 5초 연장돼요.</p></div>
+        </aside>
     );
 }
 
 export default function LiveAuction({ active, user, state, lastEvent, refresh }) {
     const { auction, item, bids } = active;
     const { bidIncrement, maxBidAmount, clockOffset } = state;
-
+    const remaining = useCountdown(auction.endsAt, clockOffset);
+    const seconds = Math.ceil(remaining / 1000);
     const highest = bids[0] || null;
     const currentPrice = highest ? highest.amount : item.startPrice;
     const minNext = highest ? highest.amount + bidIncrement : item.startPrice || bidIncrement;
     const iAmHighest = highest?.userId === user.id;
-
-    // "+1,000" badge when the price jumps.
+    const [failedImage, setFailedImage] = useState(null);
     const previousPrice = useRef({ auctionId: auction.id, price: currentPrice });
     const [jump, setJump] = useState(null);
     useEffect(() => {
         const previous = previousPrice.current;
-        if (previous.auctionId === auction.id && currentPrice > previous.price) {
-            setJump({ amount: currentPrice - previous.price, at: Date.now() });
-        }
+        if (previous.auctionId === auction.id && currentPrice > previous.price) setJump({ amount: currentPrice - previous.price, at: Date.now() });
         previousPrice.current = { auctionId: auction.id, price: currentPrice };
     }, [auction.id, currentPrice]);
     const showJump = useFlash(jump?.at, 2000);
-
     const extendedAt = (lastEvent?.type === 'bid' && lastEvent.extended) || lastEvent?.type === 'timer' ? lastEvent.at : null;
     const showExtended = useFlash(extendedAt, 3000);
-
-    // A rejected bid usually means our view was stale: resync.
-    const handleRejected = (code) => {
-        if (code !== 'BID_TOO_LOW') refresh();
-    };
+    const handleRejected = (code) => { if (code !== 'BID_TOO_LOW') refresh(); };
 
     return (
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-            <div className="flex-none md:flex-1 p-4 md:px-12 md:py-8 flex flex-col items-center md:items-start border-b md:border-b-0 md:border-r border-neutral-800 md:h-full md:overflow-y-auto">
-                <div className="flex items-center justify-between md:justify-start gap-4 mb-3 w-full">
-                    <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 bg-red-500/10 text-red-500 border border-red-500/20 px-2 py-1 rounded-full text-[11px] font-bold tracking-widest">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                            진행중
-                        </div>
-                        <AnimatePresence>
-                            {showExtended && (
-                                <motion.div
-                                    initial={{ opacity: 0, scale: 0.8 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.8 }}
-                                    className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-lg border border-primary/30"
-                                >
-                                    ⚡ 시간 연장
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
+        <main id="main" className="page-container">
+            <div className="pt-7"><p className="text-sm text-gray-500">{state.eventTitle}</p><h1 className="section-title mt-1">지금, 마음을 이어주세요</h1></div>
+            <div className="auction-layout">
+                <section className="panel auction-main" aria-label="진행 중인 경매">
+                    <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-2 flex-wrap"><span className="badge badge-green"><span className="w-1.5 h-1.5 rounded-full bg-current" />경매 진행 중</span>{showExtended && <span className="badge badge-blue" role="status">시간이 연장됐어요</span>}</div>
+                        <div className="text-right shrink-0"><p className="text-xs text-gray-500">남은 시간</p><div role="timer" aria-label={`남은 시간 ${formatTime(seconds)}`} className={`text-3xl font-bold font-mono ${seconds <= 30 ? 'text-red-600' : ''}`}>{seconds > 0 ? formatTime(seconds) : '마감 중'}</div></div>
                     </div>
-                    <Timer endsAt={auction.endsAt} clockOffset={clockOffset} />
-                </div>
-
-                <div className="flex items-center gap-4 w-full mb-3 md:mb-4 md:flex-col md:items-start">
-                    {item.imageUrl && (
-                        <img src={item.imageUrl} alt="" className="w-20 h-20 md:w-full md:max-w-sm md:h-40 object-cover rounded-xl border border-neutral-700 shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                        <h1 className="text-2xl md:text-5xl font-black mb-1 leading-tight text-white tracking-tight break-words">{item.title}</h1>
-                        <div className="flex items-center flex-wrap gap-x-3 gap-y-1">
-                            <span className="text-xs bg-neutral-800 text-gray-400 px-3 py-1 rounded-full border border-neutral-700">{item.category || '미분류'}</span>
-                            <p className="text-sm md:text-lg text-gray-400">기부자: <span className="text-gray-300">{item.provider}</span></p>
-                        </div>
-                        {item.description && <p className="hidden md:block text-gray-400 mt-2">{item.description}</p>}
+                    <div className="auction-product">
+                        {item.imageUrl && failedImage !== item.imageUrl ? <img src={item.imageUrl} alt={item.title} onError={() => setFailedImage(item.imageUrl)} /> : <div className="item-placeholder"><Icon name="gift" /></div>}
+                        <div className="min-w-0"><span className="badge mb-2">{item.category || '기부 물품'}</span><h2 className="text-xl sm:text-2xl font-bold leading-snug break-words">{item.title}</h2><p className="text-sm text-gray-500 mt-2">{item.provider} 님의 나눔</p></div>
                     </div>
-                </div>
-
-                <div className="bg-neutral-800 p-4 md:p-6 rounded-2xl w-full max-w-sm mb-4 relative border border-neutral-700 shadow-2xl" aria-live="polite">
-                    <div className="flex justify-between items-start">
-                        <p className="text-gray-500 text-xs font-bold tracking-wider">{highest ? '현재 최고가' : '시작가'}</p>
-                        <AnimatePresence>
-                            {showJump && jump && (
-                                <motion.div
-                                    key={jump.at}
-                                    initial={{ opacity: 0, y: 10 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: -10 }}
-                                    className="text-primary font-mono font-bold text-sm bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20"
-                                >
-                                    +{formatNumber(jump.amount)}
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
+                    {item.description && <p className="text-sm text-gray-600 mb-6 leading-relaxed">{item.description}</p>}
+                    <div className="price-panel" aria-live="polite" aria-atomic="true">
+                        <div className="flex justify-between items-center gap-3 min-h-7"><p className="text-sm text-gray-600">{highest ? '현재 최고가' : '시작가'}</p>{showJump && jump && <span className="badge bg-white text-primary">+{formatNumber(jump.amount)}원</span>}</div>
+                        <p className="price-number">{formatNumber(currentPrice)}<span className="text-xl font-semibold ml-1.5">원</span></p>
+                        {highest && <p className="text-primary text-sm mt-2 flex items-center gap-1.5"><Icon name={iAmHighest ? 'check' : 'user'} size={17} />{iAmHighest ? '내가 현재 최고 입찰자예요' : `${highest.userName} 님이 가장 높게 입찰했어요`}</p>}
                     </div>
-                    <motion.div
-                        key={currentPrice}
-                        initial={{ y: 12, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                        className="text-4xl md:text-6xl font-mono font-black text-white flex items-baseline gap-1"
-                    >
-                        {formatNumber(currentPrice)}
-                        <span className="text-base md:text-xl text-gray-500 font-bold">원</span>
-                    </motion.div>
-                    {highest && (
-                        <p className={`mt-2 text-sm font-bold ${iAmHighest ? 'text-gold' : 'text-primary'}`}>
-                            {iAmHighest ? '👑 내가 현재 최고 입찰자입니다' : `최고 입찰자: ${highest.userName}`}
-                        </p>
-                    )}
-                </div>
-
-                <BidForm
-                    key={auction.id}
-                    auctionId={auction.id}
-                    minNext={minNext}
-                    increment={bidIncrement}
-                    maxBidAmount={maxBidAmount}
-                    onRejected={handleRejected}
-                />
+                    <BidForm key={auction.id} auctionId={auction.id} minNext={minNext} increment={bidIncrement} maxBidAmount={maxBidAmount} ended={remaining <= 0} onRejected={handleRejected} />
+                </section>
+                <BidFeed bids={bids} userId={user.id} />
             </div>
-
-            <BidFeed bids={bids} userId={user.id} />
-        </div>
+        </main>
     );
 }

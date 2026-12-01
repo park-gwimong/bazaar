@@ -1,0 +1,20 @@
+import React from 'react';
+import Icon from './Icon';
+import { formatWon } from '../../lib/format';
+
+const links = [['/', '홈'], ['/items', '기부 물품'], ['/history', '낙찰 내역'], ['/auction', '경매']];
+
+export default function MainHeader({ path, user, totalDonation, bazaarStatus, onProfile, onRanking }) {
+    return <header className="site-header">
+        <div className="header-inner">
+            <a href="/" className="brand" aria-label="바자회 홈"><span className="brand-mark"><Icon name="heart" size={19} /></span>바자회</a>
+            <div className="flex items-center gap-1 sm:gap-3 min-w-0">
+                <p className="hidden md:block text-sm text-gray-500 mr-2">함께 모은 기부금 <strong className="text-primary font-mono ml-1">{formatWon(totalDonation)}</strong></p>
+                {user ? <><button onClick={onRanking} className="icon-button" aria-label="명예의 전당"><Icon name="trophy" /></button><button onClick={onProfile} className="btn btn-soft px-3 sm:px-4"><Icon name="user" size={18} />내 정보</button></> : <a href="/#join" className="btn btn-soft px-3 sm:px-4">로그인·등록</a>}
+            </div>
+        </div>
+        <nav aria-label="주요 메뉴" className="page-container main-navigation">
+            {links.map(([href, label]) => <a key={href} href={href} className="main-nav-link" aria-current={(href === '/items' ? path.startsWith('/items') : path === href) ? 'page' : undefined}>{label}{href === '/auction' && bazaarStatus === 'LIVE' && <span className="live-dot" aria-label="진행 중" />}</a>)}
+        </nav>
+    </header>;
+}

@@ -15,12 +15,13 @@ export default function ScrollToTopButton() {
     const scrollToTop = () => {
         window.scrollTo({
             top: 0,
-            behavior: 'smooth',
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
         });
     };
 
     useEffect(() => {
-        window.addEventListener('scroll', toggleVisibility);
+        toggleVisibility();
+        window.addEventListener('scroll', toggleVisibility, { passive: true });
         return () => window.removeEventListener('scroll', toggleVisibility);
     }, []);
 
@@ -32,7 +33,7 @@ export default function ScrollToTopButton() {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.5 }}
                     onClick={scrollToTop}
-                    className="fixed bottom-8 right-8 bg-primary/80 hover:bg-primary text-white p-3 rounded-full shadow-lg backdrop-blur-sm z-50 transition-colors"
+                    className="fixed bottom-5 right-5 bg-white hover:bg-gray-100 text-gray-700 p-3 rounded-2xl shadow-lg border border-gray-200 z-20 transition-colors"
                     aria-label="맨 위로"
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}

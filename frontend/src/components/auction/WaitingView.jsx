@@ -1,27 +1,26 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { formatWon } from '../../lib/format';
+import Icon from '../common/Icon';
 import Centered from './Centered';
 
-/** Shown while no auction is running. Previews the item on standby, if any. */
 export default function WaitingView({ standbyItem }) {
     return (
         <Centered>
-            <div className="w-12 h-12 mb-6 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-            <p className="text-xl text-gray-400 mb-6">다음 경매를 준비하고 있습니다</p>
-
+            <span className="w-16 h-16 rounded-3xl bg-primary/10 text-primary flex items-center justify-center mb-6"><Icon name="clock" size={30} /></span>
+            <span className="badge badge-blue mb-3">잠시 쉬어가는 시간</span>
+            <h1 className="section-title">다음 경매를 준비하고 있어요</h1>
+            <p className="section-description mb-8">준비가 끝나면 자동으로 경매가 시작됩니다.</p>
             {standbyItem && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-neutral-800 rounded-xl border border-neutral-700 max-w-sm w-full overflow-hidden text-left">
-                    {standbyItem.imageUrl && <img src={standbyItem.imageUrl} alt="" className="w-full h-44 object-cover" />}
+                <article className="panel max-w-sm w-full overflow-hidden text-left">
+                    {standbyItem.imageUrl && <img src={standbyItem.imageUrl} alt={standbyItem.title} className="w-full h-48 object-cover" />}
                     <div className="p-6">
-                        <p className="text-gray-500 text-sm font-bold mb-1">다음 물품</p>
-                        <h2 className="text-2xl font-bold text-white mb-2 break-words">{standbyItem.title}</h2>
-                        <span className="text-xs bg-white/10 text-gray-400 px-2 py-0.5 rounded-full">{standbyItem.category || '미분류'}</span>
-                        {standbyItem.description && <p className="text-gray-400 text-sm mt-3">{standbyItem.description}</p>}
-                        <p className="text-primary mt-3">기부자: {standbyItem.provider}</p>
-                        <p className="text-gray-400 text-sm mt-1">시작가: {formatWon(standbyItem.startPrice)}</p>
+                        <span className="badge badge-blue mb-3">다음 순서</span>
+                        <h2 className="text-2xl font-bold break-words">{standbyItem.title}</h2>
+                        <p className="text-sm text-gray-500 mt-2">{standbyItem.category || '기부 물품'} · {standbyItem.provider} 님의 나눔</p>
+                        {standbyItem.description && <p className="text-gray-600 text-sm mt-3">{standbyItem.description}</p>}
+                        <div className="border-t border-gray-100 mt-5 pt-4 flex justify-between gap-3"><span className="text-sm text-gray-500">시작가</span><span className="text-primary font-bold font-mono">{formatWon(standbyItem.startPrice)}</span></div>
                     </div>
-                </motion.div>
+                </article>
             )}
         </Centered>
     );

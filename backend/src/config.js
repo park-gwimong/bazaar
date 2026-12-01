@@ -24,10 +24,6 @@ function loadConfig(env = process.env) {
         // Fallbacks used until an admin saves the values in the dashboard.
         defaults: {
             eventTitle: env.EVENT_TITLE || '연말 자선 바자회',
-            beneficiary: env.BENEFICIARY || '',
-            bankName: env.BANK_NAME || '',
-            bankAccount: env.BANK_ACCOUNT || '',
-            bankHolder: env.BANK_HOLDER || '',
         },
     };
 

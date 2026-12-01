@@ -1,0 +1,13 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["frontend/src"],
+  "locale": "ko-KR",
+  "canonicalMap": "UX-CONTRACT.md",
+  "requiredCapabilities": ["Form", "Date", "Select/Listbox", "Scrollbar", "Toast", "CRUD"],
+  "ownership": { "Date": "native", "Select/Listbox": "native" },
+  "requiredCommands": ["build", "test"],
+  "commands": {
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix backend test"
+  }
+}

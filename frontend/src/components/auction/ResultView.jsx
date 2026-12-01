@@ -1,57 +1,22 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { formatNumber } from '../../lib/format';
+import { formatWon } from '../../lib/format';
+import Icon from '../common/Icon';
 import Centered from './Centered';
 
-/** The outcome of the auction that just closed: winner and price, or "unsold". */
 export default function ResultView({ result, user }) {
     const { item, auction, winner } = result;
     const won = winner?.id === user.id;
-
-    if (!winner) {
-        return (
-            <Centered>
-                <h1 className="text-3xl font-bold text-gray-400 mb-2">유찰</h1>
-                <h2 className="text-3xl md:text-5xl font-extrabold mb-4 text-white">{item.title}</h2>
-                <p className="text-gray-500">입찰자가 없어 유찰되었습니다. 다음 경매를 기다려주세요.</p>
-            </Centered>
-        );
-    }
-
     return (
         <Centered>
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-                {won ? (
-                    <div className="mb-6">
-                        <h1 className="text-4xl md:text-5xl font-black text-gold mb-2">🎉 축하합니다! 🎉</h1>
-                        <p className="text-xl font-bold text-white/80">낙찰되셨습니다!</p>
-                    </div>
-                ) : (
-                    <h1 className="text-3xl font-bold text-gray-400 mb-6">경매 종료</h1>
-                )}
-
-                <h2 className="text-3xl md:text-6xl font-extrabold mb-8 text-white break-words">{item.title}</h2>
-
-                <div className={`relative p-8 md:p-12 rounded-2xl border-2 space-y-6 ${
-                    won ? 'bg-gold/10 border-gold shadow-[0_0_30px_rgba(255,215,0,0.2)]' : 'bg-white/5 border-white/10'
-                }`}>
-                    <div>
-                        <p className="text-gray-400 text-xs tracking-widest font-bold mb-1">최종 낙찰자</p>
-                        <p className={`text-3xl md:text-4xl font-black ${won ? 'text-gold' : 'text-primary'}`}>{winner.name}</p>
-                    </div>
-                    <div className="w-12 h-px bg-white/10 mx-auto" />
-                    <div>
-                        <p className="text-gray-400 text-xs tracking-widest font-bold mb-1">최종 낙찰가</p>
-                        <p className="text-4xl md:text-5xl font-mono font-black text-white">
-                            {formatNumber(auction.finalPrice)} <span className="text-xl text-gray-500">원</span>
-                        </p>
-                    </div>
-                </div>
-
-                <p className="mt-8 text-gray-400 text-sm md:text-base">
-                    {won ? '오른쪽 위 프로필에서 낙찰 내역과 입금 계좌를 확인하세요.' : '아쉽네요! 다음 경매를 노려보세요.'}
-                </p>
-            </motion.div>
+            <span className="w-20 h-20 rounded-[28px] bg-primary/10 text-primary flex items-center justify-center mb-6"><Icon name={winner ? 'trophy' : 'gift'} size={38} /></span>
+            <span className={`badge mb-4 ${won ? 'badge-green' : ''}`}>{won ? '낙찰 완료' : winner ? '경매 종료' : '유찰'}</span>
+            <h1 className="section-title">{won ? '축하해요, 나눔의 주인공!' : winner ? '또 하나의 마음이 이어졌어요' : '다음 만남을 기다릴게요'}</h1>
+            <p className="section-description mb-8">{won ? '소중한 참여가 따뜻한 나눔이 되었어요.' : winner ? '다음 경매에서도 나눔을 이어가요.' : '입찰자가 없어 이번 물품은 유찰되었어요.'}</p>
+            <div className="panel p-7 w-full max-w-md text-left">
+                <p className="text-sm text-gray-500 mb-2">이번 경매 물품</p><h2 className="text-2xl font-bold mb-6">{item.title}</h2>
+                {winner && <dl className="space-y-4 border-t border-gray-100 pt-5"><div className="flex justify-between gap-4"><dt className="text-gray-500">낙찰자</dt><dd className="font-semibold break-all">{winner.name}{won && <span className="badge badge-blue ml-2">나</span>}</dd></div><div className="flex justify-between gap-4 items-center"><dt className="text-gray-500 shrink-0">낙찰 금액</dt><dd className="text-2xl text-primary font-bold font-mono break-all">{formatWon(auction.finalPrice)}</dd></div></dl>}
+            </div>
+            {won ? <a href="/history" className="btn btn-primary mt-6">낙찰 내역과 입금 계좌 보기</a> : <p className="mt-6 text-gray-500 text-sm">다음 경매가 준비되면 자동으로 안내해 드릴게요.</p>}
         </Centered>
     );
 }
