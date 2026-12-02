@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: Charity Bazaar
+name: Bazaar
 description: A Korean charity auction with quiet surfaces, readable prices, and welcoming blue actions.
 colors:
   primary: "#1b64da"
@@ -34,7 +34,7 @@ spacing:
   section-gap: "60px"
 ---
 
-# Charity Bazaar Design System
+# Bazaar Design System
 
 ## Overview
 
@@ -47,6 +47,7 @@ spacing:
 사용자의 2026-11-30 UI 개선 요청에 따라 기존 어두운 배경·붉은 강조색을 밝은 화면·파란 행동색으로 전환했다.
 대상은 README에 정의된 사내·동호회 바자회이며, 기능과 서버 경매 규칙은 유지한다.
 UI 언어는 한국어, 숫자·날짜는 ko-KR이다. 날짜는 기존의 접속 기기 시간대 정책을 유지한다.
+서비스 이름은 `Bazaar`로 통일하며 헤더·페이지 제목·홈 이동 링크에 동일하게 사용한다. ‘바자회’는 행사 설명과 행사명에 사용한다.
 
 참고: [TDS Colors](https://tossmini-docs.toss.im/tds-mobile/foundation/colors/),
 [TDS Typography](https://tossmini-docs.toss.im/tds-mobile/foundation/typography/).

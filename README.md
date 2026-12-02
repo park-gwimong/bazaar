@@ -1,15 +1,17 @@
-# Charity Bazaar — 자선 바자회 실시간 경매
+# Bazaar — 자선 바자회 실시간 경매
 
-사내·동호회 자선 바자회를 위한 **모바일 친화 실시간 경매 앱**입니다.
+**Bazaar**는 사내·동호회 자선 바자회를 위한 **모바일 친화 실시간 경매 앱**입니다.
 참가자는 휴대폰으로 접속해 입찰하고, 운영자는 관리자 화면에서 물품을 한 개씩 경매에 올립니다.
 React 프론트엔드와 Node.js 서버를 하나의 앱 이미지로 실행하며, SQLite를 사용해 별도 데이터베이스 서버가 필요 없습니다.
 운영 환경에서는 Caddy를 함께 실행해 HTTPS와 인증서 자동 갱신을 제공합니다.
+
+서비스 이름은 **Bazaar**, 패키지·도메인·API 등 기술 식별자는 `bazaar`로 표기합니다. ‘바자회’는 행사 자체를 설명할 때 사용합니다.
 
 ## 접속 주소
 
 | 화면 | 주소 | 이용 조건 |
 | --- | --- | --- |
-| 바자회 홈 | [bazaar.pabloair.com](https://bazaar.pabloair.com) | 안내·전체 물품은 공개, 등록 후 입찰 가능 |
+| Bazaar 홈 | [bazaar.pabloair.com](https://bazaar.pabloair.com) | 안내·전체 물품은 공개, 등록 후 입찰 가능 |
 | 사용자 가이드 | [단계별 이용 안내](https://bazaar.pabloair.com/guide) | 로그인 없이 열람·공유 가능 |
 | 샘플 체험 | [가상 데이터로 연습하기](https://bazaar.pabloair.com/demo/) | 로그인 없이 체험, 실제 행사와 분리 |
 | 관리자 | [운영 화면](https://bazaar.pabloair.com/admin) | 관리자 비밀번호 필요 |

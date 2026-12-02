@@ -28,7 +28,7 @@ export default function AdminLoginPage({ onLogin }) {
     };
     return (
         <main className="min-h-[100dvh] flex flex-col items-center justify-center p-5">
-            <a href="/" className="brand mb-8"><span className="brand-mark"><Icon name="heart" size={19} /></span>바자회</a>
+            <a href="/" className="brand mb-8" aria-label="Bazaar 홈"><span className="brand-mark"><Icon name="heart" size={19} /></span>Bazaar</a>
             <section className="panel w-full max-w-[420px] p-7 sm:p-9">
                 <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5"><Icon name="shield" size={25} /></div>
                 <h1 className="text-2xl font-bold">운영자 로그인</h1>

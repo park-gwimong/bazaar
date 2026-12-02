@@ -12,7 +12,7 @@ export default function LiveApp() {
     const { state, lastEvent, failed, refresh, setUser } = useBazaarState();
 
     useEffect(() => {
-        if (state?.eventTitle) document.title = `${isAdminRoute ? '운영자' : pageNames[path] || '페이지 없음'} · ${state.eventTitle}`;
+        if (state?.eventTitle) document.title = `${isAdminRoute ? '운영자' : pageNames[path] || '페이지 없음'} · ${state.eventTitle} · Bazaar`;
     }, [state?.eventTitle]);
 
     if (!state) {

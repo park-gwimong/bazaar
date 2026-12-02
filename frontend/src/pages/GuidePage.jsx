@@ -74,11 +74,11 @@ export default function GuidePage() {
                         ['사진은 어떤 파일을 사용할 수 있나요?', 'JPG, PNG, WEBP를 사용할 수 있어요. 사진은 등록 전에 크기를 줄여 처리해요. 선택에 실패하면 다시 선택해보세요. 사진 없이도 물품을 등록할 수 있어요.'],
                         ['입금했는데 아직 ‘입금 전’으로 보여요.', '운영진의 수동 확인이 필요해요. 입금한 계좌·금액·입금자명을 확인한 뒤 운영진에게 알려주세요.'],
                         ['바자회가 끝나도 낙찰 내역을 볼 수 있나요?', '등록한 이름과 PIN으로 로그인하면 행사 종료 후에도 본인의 낙찰 내역과 입금 안내를 확인할 수 있어요.'],
-                        ['샘플 체험에서 등록한 정보도 실제 행사에 반영되나요?', '샘플 체험은 연습용이에요. 실제 등록·입찰·입금은 일어나지 않아요. 페이지를 벗어나거나 새로고침하면 체험 내용이 초기화되므로 실제 참여는 바자회 홈에서 시작해주세요.'],
+                        ['샘플 체험에서 등록한 정보도 실제 행사에 반영되나요?', '샘플 체험은 연습용이에요. 실제 등록·입찰·입금은 일어나지 않아요. 페이지를 벗어나거나 새로고침하면 체험 내용이 초기화되므로 실제 참여는 Bazaar 홈에서 시작해주세요.'],
                     ].map(([question, answer]) => <details key={question}><summary>{question}<Icon name="chevronDown" size={18} className="shrink-0" /></summary><p>{answer}</p></details>)}</div>
                 </section>
                 <section className="guide-section" aria-labelledby="organizer-title"><h2 id="organizer-title" className="text-xl font-bold mb-4">운영진이라면 이렇게 준비하세요</h2><p className="text-sm text-gray-600 mb-4">관리자 화면에서 행사 정보와 지정 기부처·공통 계좌를 먼저 설정해주세요.</p><ol className="list-decimal pl-5 space-y-3 text-sm text-gray-600"><li>기부자와 물품을 확인하고, 기존 기부자는 필요한 경우 본인 계정을 연결해요.</li><li>‘운영 설정’에서 바자회를 시작하고, ‘물품 · 경매’에서 다음 순서를 정해 경매를 시작해요.</li><li>행사를 마친 뒤 ‘참가자 · 정산’에서 실제 입금 내역을 대조해 물품별 또는 전체 입금을 확인해요. 잘못 확인했다면 ‘확인 취소’로 되돌릴 수 있어요.</li></ol></section>
-                <div className="learning-invite mb-4"><div><h2 className="font-bold text-lg">이제, 나눔에 함께해볼까요?</h2><p className="text-sm text-gray-500 mt-1">연습이 더 필요하다면 샘플 체험부터 시작해보세요.</p></div><div className="flex flex-wrap gap-2"><a href="/demo" className="btn btn-secondary">샘플 체험</a><a href="/#join" className="btn btn-primary">실제 바자회 참여하기</a></div></div>
+                <div className="learning-invite mb-4"><div><h2 className="font-bold text-lg">이제, 나눔에 함께해볼까요?</h2><p className="text-sm text-gray-500 mt-1">연습이 더 필요하다면 샘플 체험부터 시작해보세요.</p></div><div className="flex flex-wrap gap-2"><a href="/demo" className="btn btn-secondary">샘플 체험</a><a href="/#join" className="btn btn-primary">Bazaar에서 참여하기</a></div></div>
             </div>
         </div>
     </main></LearningLayout>;

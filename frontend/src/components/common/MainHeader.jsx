@@ -7,7 +7,7 @@ const links = [['/', '홈', 'home'], ['/items', '기부 물품', 'gift'], ['/his
 export default function MainHeader({ path, user, totalDonation, bazaarStatus, onProfile, onRanking }) {
     return <header className="site-header">
         <div className="header-inner">
-            <a href="/" className="brand" aria-label="바자회 홈"><span className="brand-mark"><Icon name="heart" size={19} /></span>바자회</a>
+            <a href="/" className="brand" aria-label="Bazaar 홈"><span className="brand-mark"><Icon name="heart" size={19} /></span>Bazaar</a>
             <div className="flex items-center gap-1 sm:gap-3 min-w-0">
                 <p className="hidden md:block text-sm text-gray-500 mr-2">함께 모은 기부금 <strong className="text-primary font-mono ml-1">{formatWon(totalDonation)}</strong></p>
                 <a href="/guide" className="icon-button" aria-label="사용자 가이드" title="사용자 가이드"><Icon name="book" /></a>

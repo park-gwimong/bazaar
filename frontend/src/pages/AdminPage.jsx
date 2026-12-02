@@ -36,7 +36,7 @@ export default function AdminPage({ state, refresh }) {
             <a href="#admin-main" className="skip-link">관리 화면으로 바로가기</a>
             <header className="site-header">
                 <div className="header-inner">
-                    <a href="/" className="brand"><span className="brand-mark"><Icon name="heart" size={19} /></span>바자회 <span className="text-sm text-gray-500 font-medium hidden sm:inline">운영 공간</span></a>
+                    <a href="/" className="brand" aria-label="Bazaar 홈"><span className="brand-mark"><Icon name="heart" size={19} /></span>Bazaar <span className="text-sm text-gray-500 font-medium hidden sm:inline">운영 공간</span></a>
                     <div className="flex items-center gap-2"><span className={`badge ${status.className}`}>{status.label}</span><button onClick={logout} disabled={loggingOut} className="btn btn-ghost px-3">{loggingOut ? '확인 중...' : '로그아웃'}</button></div>
                 </div>
                 <nav className="page-container admin-tabs" aria-label="관리 메뉴">{TABS.map((item) => <button key={item.key} onClick={() => setActiveTab(item.key)} aria-current={activeTab === item.key ? 'page' : undefined} className="admin-tab">{item.label}</button>)}</nav>
