@@ -17,6 +17,7 @@ backend/data/
 .env
 .env.*
 !.env.example
+/deploy/credentials.env
 
 # Editors / OS
 .idea/

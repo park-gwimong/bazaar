@@ -20,6 +20,8 @@ function loadConfig(env = process.env) {
         adminPassword: env.ADMIN_PASSWORD || (isProduction ? '' : DEV_ADMIN_PASSWORD),
         // Optional. When empty, a random secret is generated once and stored in the database.
         sessionSecret: env.SESSION_SECRET || '',
+        // Enable only when the app is reachable exclusively through one reverse proxy.
+        trustProxy: env.TRUST_PROXY === '1' ? 1 : false,
         debugSql: env.DEBUG_SQL === 'true',
         // Fallbacks used until an admin saves the values in the dashboard.
         defaults: {

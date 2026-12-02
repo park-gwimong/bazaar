@@ -33,7 +33,7 @@ export default function ScrollToTopButton() {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.5 }}
                     onClick={scrollToTop}
-                    className="fixed bottom-5 right-5 bg-white hover:bg-gray-100 text-gray-700 p-3 rounded-2xl shadow-lg border border-gray-200 z-20 transition-colors"
+                    className="scroll-to-top fixed right-5 bg-white hover:bg-gray-100 text-gray-700 p-3 rounded-2xl shadow-lg border border-gray-200 z-20 transition-colors"
                     aria-label="맨 위로"
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}

@@ -1,0 +1,45 @@
+name: bazaar
+
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE in .env}
+    container_name: bazaar-app
+    env_file:
+      - path: ./credentials.env
+        format: raw
+    environment:
+      TRUST_PROXY: "1"
+    volumes:
+      - bazaar_data:/data
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  proxy:
+    image: caddy:2.11.9-alpine
+    container_name: bazaar-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  bazaar_data:
+  caddy_data:
+  caddy_config:

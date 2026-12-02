@@ -4,19 +4,7 @@ import ItemCatalog from '../components/landing/ItemCatalog';
 import GiftIllustration from '../components/landing/GiftIllustration';
 import Icon from '../components/common/Icon';
 import useCountdown from '../hooks/useCountdown';
-import { parseServerDate } from '../lib/format';
-
-const pad = (value) => String(value).padStart(2, '0');
-
-/** Remaining time as a D-day label ("D-3", or "D-DAY" within 24 hours) and an HH:MM:SS clock. */
-const toDday = (ms) => {
-    const total = Math.floor(ms / 1000);
-    const days = Math.floor(total / 86400);
-    const h = Math.floor((total % 86400) / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    return { label: days > 0 ? `D-${days}` : 'D-DAY', clock: `${pad(h)}:${pad(m)}:${pad(s)}` };
-};
+import { formatStartCountdown, parseServerDate } from '../lib/format';
 
 /** "2026년 12월 21일 (월) 오후 3:00" in the viewer's time zone. */
 const formatStartTime = (value) => {
@@ -33,7 +21,7 @@ export default function LandingPage({ state, onEntered }) {
     const scheduled = bazaarStatus === 'SCHEDULED';
     const ended = bazaarStatus === 'ENDED';
     const untilStart = useCountdown(scheduled ? startTime : null, clockOffset);
-    const dday = toDday(untilStart);
+    const countdown = formatStartCountdown(untilStart);
     const startLabel = formatStartTime(startTime);
 
     return (
@@ -55,13 +43,12 @@ export default function LandingPage({ state, onEntered }) {
                         {scheduled && (
                             <>
                                 <p className="text-sm text-gray-500">바자회 시작까지 남은 시간</p>
-                                {untilStart > 0 ? (
-                                    <div className="my-5" role="timer" aria-label={`시작까지 ${dday.label} ${dday.clock}`}>
-                                        <span className="badge badge-blue mb-2">{dday.label}</span>
-                                        <div className="countdown-clock">{dday.clock}</div>
+                                {!startLabel ? <p className="font-semibold my-5">시작 시간을 준비하고 있어요</p> : untilStart > 0 ? (
+                                    <div className="my-5" role="timer" aria-label={`바자회 시작까지 총 ${countdown} 남음`}>
+                                        <p className="countdown-clock"><span className="text-base text-gray-500 font-medium mr-2">총</span>{countdown}</p>
                                     </div>
-                                ) : <p className="text-3xl font-bold my-6">곧 시작합니다</p>}
-                                {startLabel && <div className="flex items-start gap-2 text-sm text-gray-600 border-t border-gray-100 pt-4"><Icon name="calendar" size={18} className="shrink-0 mt-0.5" /><time dateTime={startTime}>{startLabel}</time></div>}
+                                ) : <div className="my-5"><p className="text-2xl font-bold">곧 시작합니다</p><p className="text-sm text-gray-500 mt-2">운영진이 바자회를 열면 경매가 시작돼요.</p></div>}
+                                {startLabel && <div className="flex items-start gap-2 text-sm text-gray-600 border-t border-gray-100 pt-4"><Icon name="calendar" size={18} className="shrink-0 mt-0.5" /><div><p className="text-xs text-gray-500 mb-1">시작 예정</p><time dateTime={startTime}>{startLabel}</time></div></div>}
                             </>
                         )}
                         {state.currentUser ? <div className="mt-5 space-y-3">
@@ -74,6 +61,11 @@ export default function LandingPage({ state, onEntered }) {
                         </div>}
                     </section>
                 </section>
+
+                <aside className="learning-invite">
+                    <div className="flex items-start gap-3"><Icon name="book" size={24} className="text-primary shrink-0" /><div><p className="font-bold">처음이라면, 먼저 연습해보세요</p><p className="text-sm text-gray-500 mt-1">샘플로 입찰해보고 나눔을 준비할 수 있어요.</p></div></div>
+                    <div className="flex flex-wrap gap-2"><a href="/guide" className="btn btn-secondary">사용자 가이드</a><a href="/demo" className="btn btn-soft">샘플 체험<Icon name="arrow-right" size={17} /></a></div>
+                </aside>
 
                 <aside className="donation-note">
                     <span className="w-11 h-11 rounded-2xl bg-white text-primary flex items-center justify-center shrink-0"><Icon name="heart" size={23} /></span>

@@ -1,41 +1,27 @@
-import React, { useEffect } from 'react';
-import useBazaarState from './hooks/useBazaarState';
-import ParticipantPage from './pages/ParticipantPage';
-import AdminPage from './pages/AdminPage';
-import AdminLoginPage from './pages/AdminLoginPage';
+import React, { lazy, Suspense, useEffect } from 'react';
+import useVisualViewport from './hooks/useVisualViewport';
 
+// Learning pages never load the live session or Socket.IO connection.
+const LiveApp = lazy(() => import('./LiveApp'));
+const GuidePage = lazy(() => import('./pages/GuidePage'));
+const DemoPage = lazy(() => import('./pages/DemoPage'));
 const path = window.location.pathname.replace(/\/+$/, '') || '/';
-const isAdminRoute = path.startsWith('/admin');
-const pageNames = { '/': '홈', '/items': '기부 물품', '/items/mine': '내 기부 물품', '/history': '낙찰 내역', '/auction': '경매' };
+
+class PageBoundary extends React.Component {
+    state = { failed: false };
+    static getDerivedStateFromError() { return { failed: true }; }
+    render() {
+        if (!this.state.failed) return this.props.children;
+        return <main className="page-container empty-state min-h-[70dvh]"><h1 className="section-title">화면을 불러오지 못했어요</h1><p className="text-gray-500">연결을 확인한 뒤 다시 불러와주세요.</p><button className="btn btn-primary" onClick={() => window.location.reload()}>다시 불러오기</button><a href="/" className="nav-link">바자회 홈으로</a></main>;
+    }
+}
 
 export default function App() {
-    const { state, lastEvent, failed, refresh, setUser } = useBazaarState();
-
+    useVisualViewport();
     useEffect(() => {
-        if (state?.eventTitle) document.title = `${isAdminRoute ? '운영자' : pageNames[path] || '페이지 없음'} · ${state.eventTitle}`;
-    }, [state?.eventTitle]);
-
-    if (!state) {
-        return (
-            <main className="flex flex-col items-center justify-center gap-4 min-h-[100dvh] p-6 text-center">
-                {failed ? (
-                    <>
-                        <h1 className="text-xl font-bold">연결을 잠시 확인해주세요</h1>
-                        <p className="text-gray-500">서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.</p>
-                        <button onClick={refresh} className="btn btn-primary">
-                            다시 시도
-                        </button>
-                    </>
-                ) : (
-                    <div role="status" className="flex items-center gap-3 text-gray-500"><span className="loading-spinner" />바자회를 준비하고 있어요</div>
-                )}
-            </main>
-        );
-    }
-
-    if (isAdminRoute) {
-        return state.isAdmin ? <AdminPage state={state} refresh={refresh} /> : <AdminLoginPage onLogin={refresh} />;
-    }
-
-    return <ParticipantPage path={path} state={state} lastEvent={lastEvent} refresh={refresh} setUser={setUser} />;
+        document.title = path === '/guide' ? '사용자 가이드 · 바자회' : path === '/demo' ? '샘플 체험 · 바자회' : '바자회';
+    }, []);
+    return <PageBoundary><Suspense fallback={<main className="empty-state min-h-[70dvh]" role="status"><span className="loading-spinner" />화면을 준비하고 있어요</main>}>
+        {path === '/guide' ? <GuidePage /> : path === '/demo' ? <DemoPage /> : <LiveApp />}
+    </Suspense></PageBoundary>;
 }

@@ -28,6 +28,7 @@ function createApp({ config, db }) {
     const imageStore = createImageStore(config.uploadDir);
 
     app.disable('x-powered-by');
+    if (config.trustProxy) app.set('trust proxy', config.trustProxy);
     app.use((req, res, next) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         next();

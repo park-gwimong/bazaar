@@ -2,12 +2,21 @@ export const formatNumber = (value) => Number(value || 0).toLocaleString('ko-KR'
 
 export const formatWon = (value) => `${formatNumber(value)}원`;
 
-/** Seconds -> "mm:ss". */
+/** Seconds -> an explicit duration, keeping the full number of minutes. */
 export const formatTime = (seconds) => {
     const safe = Math.max(0, Math.floor(seconds));
     const m = Math.floor(safe / 60);
     const s = safe % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return m > 0 ? `${formatNumber(m)}분 ${s}초` : `${s}초`;
+};
+
+/** Event countdown: total hours and minutes, with seconds only in the final hour. */
+export const formatStartCountdown = (milliseconds) => {
+    const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    if (seconds < 3600) return formatTime(seconds);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    return `${formatNumber(hours)}시간 ${minutes}분`;
 };
 
 /**

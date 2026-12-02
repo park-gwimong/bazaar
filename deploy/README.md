@@ -1,0 +1,78 @@
+# Ubuntu 서버 배포
+
+배포 위치는 `root@110.165.16.96:/opt/bazaar`이며 참가자 주소는 <https://bazaar.pabloair.com>, 관리자 주소는 <https://bazaar.pabloair.com/admin>입니다. 기존 IP 주소로 접속하면 경로와 쿼리를 유지한 채 도메인으로 이동합니다.
+
+사용자 안내는 <https://bazaar.pabloair.com/guide>, 가상 데이터 체험은 <https://bazaar.pabloair.com/demo>에서 제공합니다. 두 페이지는 로그인이 필요 없고 실제 행사 데이터에 접근하지 않습니다. `20261201-2` 이미지부터 포함됩니다.
+
+2026-12-01 첫 배포는 새 데이터베이스로 시작했고, 관리자 비밀번호만 로컬 실행 앱과 동일하게 설정했습니다. 관리자 **운영 설정**에서 실제 행사 일시와 지정 기부처·공통 계좌를 설정하세요. 로컬의 참가자·기부자·물품·사진은 이전하지 않았습니다.
+
+`compose.yml`은 앱과 Caddy를 실행합니다. 외부에는 80/443 포트만 열고, 앱의 3000 포트는 Docker 네트워크 안에서만 사용합니다. 서버의 네트워크 접근 제어에서도 TCP 80/443을 허용해야 합니다. UDP 443은 HTTP/3용이며 선택 사항입니다. HTTP 접속은 HTTPS로 이동합니다.
+
+## 설정
+
+- `.env`: `APP_IMAGE`. `.env.example` 참고.
+- `Caddyfile`: 서비스 도메인 `bazaar.pabloair.com`과 기존 IP의 리디렉션 설정. DNS A 레코드는 `110.165.16.96`을 가리켜야 합니다.
+- `credentials.env`: `ADMIN_PASSWORD=...`와 선택 사항인 `EVENT_TITLE=...`. 값은 따옴표 없이 한 줄로 기록하며 `$` 등은 그대로 전달됩니다. 권한은 `600`으로 유지합니다.
+- 앱의 `TRUST_PROXY=1`은 Caddy를 거친 HTTPS와 실제 클라이언트 주소를 인식합니다. 이 설정으로 앱의 포트를 외부에 직접 노출하면 안 됩니다.
+- 데이터베이스와 사진은 `bazaar_bazaar_data`, 인증서와 갱신 정보는 `bazaar_caddy_data` 볼륨에 보관합니다. `docker compose down -v`는 이 데이터를 삭제하므로 사용하지 않습니다.
+
+Caddy는 도메인의 Let's Encrypt 인증서를 자동 발급·갱신합니다. 기존 HTTPS IP 접속도 리디렉션할 수 있도록 [IP 인증서](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/)를 `shortlived` 프로필로 계속 갱신합니다. IP 인증서는 약 6일간 유효하므로 서버와 80/443 포트가 계속 접근 가능해야 합니다. `default_sni`는 공인 IP가 NAT를 통해 연결되는 환경에서도 IP 인증서를 선택하도록 합니다.
+
+## 확인 및 재시작
+
+서버에서 실행합니다.
+
+```sh
+cd /opt/bazaar
+docker compose ps
+docker compose logs --tail 50 app proxy
+docker compose restart
+curl -fsS https://bazaar.pabloair.com/api/public/state
+```
+
+Docker 서비스는 부팅 시 실행되며, 두 컨테이너에 `restart: unless-stopped`를 적용합니다. 로그는 서비스별 최대 30MB로 순환합니다.
+
+Caddyfile만 변경할 때는 파일을 제자리에서 수정한 뒤 검증하고 다시 읽습니다. 앱을 재시작할 필요는 없습니다. 파일 바인드 마운트를 사용하므로 다른 파일을 `mv`로 덮어쓰지 않습니다.
+
+```sh
+docker compose exec -T proxy caddy validate --config /etc/caddy/Caddyfile
+docker compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile
+```
+
+## 업데이트
+
+로컬 작업 폴더에서 버전 태그를 변경해 이미지를 빌드하고 저장합니다. 커밋되지 않은 최신 코드도 이미지에 포함됩니다. `.env`, 로컬 DB, 사진은 이미지에 포함되지 않습니다.
+
+```sh
+docker build --platform linux/amd64 -t bazaar-app:VERSION .
+docker save -o bazaar-app-VERSION.tar bazaar-app:VERSION
+scp bazaar-app-VERSION.tar root@110.165.16.96:/opt/bazaar/
+```
+
+서버에서 아래 명령을 실행합니다.
+
+```sh
+cd /opt/bazaar
+docker load -i bazaar-app-VERSION.tar
+# 먼저 아래 방식으로 DB를 백업합니다.
+# .env의 APP_IMAGE를 bazaar-app:VERSION으로 변경합니다.
+docker compose up -d --wait
+docker compose ps
+curl -fsS https://bazaar.pabloair.com/api/public/state
+```
+
+이전 이미지 태그를 보관하면 `.env`의 `APP_IMAGE`를 이전 값으로 되돌려 같은 명령으로 복구할 수 있습니다. 데이터 스키마가 변경된 버전은 해당 버전의 DB 백업과 함께 복구해야 합니다.
+
+## 데이터 백업
+
+운영 중인 SQLite 파일을 직접 복사하지 않고 SQLite 백업 API를 사용합니다. 아래 명령은 DB 볼륨 안에 스냅샷을 만듭니다. DB와 사진 백업은 서버 외부에도 보관하세요.
+
+```sh
+cd /opt/bazaar
+docker compose exec -T app node -e 'const fs=require("node:fs"); const Database=require("better-sqlite3"); const db=new Database("/data/bazaar.db",{readonly:true}); fs.mkdirSync("/data/backups",{recursive:true}); const file="/data/backups/bazaar-"+new Date().toISOString().replaceAll(":","-")+".db"; db.backup(file).then(()=>{db.close(); console.log(file);});'
+# 위 명령이 출력한 파일 경로를 사용합니다.
+docker cp bazaar-app:/data/backups/FILE.db ./FILE.db
+docker cp bazaar-app:/data/uploads ./uploads-backup
+```
+
+기부자 계좌와 참가자 정보가 포함되므로 백업 폴더와 파일 접근 권한을 제한합니다.

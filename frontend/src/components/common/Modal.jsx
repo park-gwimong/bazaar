@@ -46,13 +46,13 @@ export function Modal({ title, onClose, children, closeDisabled = false }) {
     return createPortal(
         <dialog ref={dialog} tabIndex={-1} className="dialog" aria-labelledby={titleId} onKeyDown={trapFocus} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={closeOnBackdrop}>
             <div className="dialog-heading"><h2 id={titleId} className="text-2xl font-bold">{title}</h2><button type="button" onClick={onClose} disabled={closeDisabled} className="icon-button" aria-label="닫기"><Icon name="close" /></button></div>
-            {children}
+            <div className="dialog-content">{children}</div>
         </dialog>,
         document.body
     );
 }
 
-export function ConfirmModal({ title, children, confirmLabel = '확인', danger = false, onConfirm, onClose }) {
+export function ConfirmModal({ title, children, confirmLabel = '확인', cancelLabel = '취소', danger = false, onConfirm, onClose }) {
     const [pending, setPending] = useState(false);
     const confirm = async () => {
         if (pending) return;
@@ -63,7 +63,7 @@ export function ConfirmModal({ title, children, confirmLabel = '확인', danger 
         <Modal title={title} onClose={pending ? () => {} : onClose} closeDisabled={pending}>
             <div className="text-gray-600 mb-7 text-sm leading-relaxed">{children}</div>
             <div className="flex gap-2 justify-end">
-                <button onClick={onClose} disabled={pending} className="btn btn-secondary">취소</button>
+                <button onClick={onClose} disabled={pending} className="btn btn-secondary">{cancelLabel}</button>
                 <button onClick={confirm} disabled={pending} aria-busy={pending} className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}>{pending ? '처리 중...' : confirmLabel}</button>
             </div>
         </Modal>

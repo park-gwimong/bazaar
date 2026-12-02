@@ -49,7 +49,7 @@ function createClient(baseUrl) {
 }
 
 /** Starts the real HTTP server on a random port with an in-memory database. */
-async function startTestServer() {
+async function startTestServer(configOverrides = {}) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bazaar-test-'));
     const db = openDatabase(':memory:');
     const config = {
@@ -58,6 +58,7 @@ async function startTestServer() {
         uploadDir: path.join(tmpDir, 'uploads'),
         publicDir: path.join(tmpDir, 'public'),
         defaults: {},
+        ...configOverrides,
     };
     const application = createApp({ config, db });
     await new Promise((resolve) => application.server.listen(0, resolve));

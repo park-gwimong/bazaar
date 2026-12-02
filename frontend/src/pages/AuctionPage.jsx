@@ -7,6 +7,7 @@ import Icon from '../components/common/Icon';
 import { formatDate } from '../lib/format';
 import ResultView from '../components/auction/ResultView';
 import WaitingView from '../components/auction/WaitingView';
+import { api } from '../api';
 
 export default function AuctionPage({ state, lastEvent, refresh }) {
     const { currentUser: user, bazaarStatus, activeAuction, standbyItem, lastResult } = state;
@@ -23,7 +24,7 @@ export default function AuctionPage({ state, lastEvent, refresh }) {
     if (bazaarStatus === 'ENDED') {
         return <EndedView totalDonation={state.totalDonation} />;
     } else if (activeAuction) {
-        return <LiveAuction active={activeAuction} user={user} state={state} lastEvent={lastEvent} refresh={refresh} />;
+        return <LiveAuction active={activeAuction} user={user} state={state} lastEvent={lastEvent} refresh={refresh} onBid={api.placeBid} />;
     } else if (lastResult) {
         return <ResultView result={lastResult} user={user} />;
     } else {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api, errorCode, errorMessage } from '../../api';
+import { errorCode, errorMessage } from '../../api';
 import useCountdown from '../../hooks/useCountdown';
 import { formatNumber, formatTime, formatWon } from '../../lib/format';
 import Icon from '../common/Icon';
@@ -16,7 +16,7 @@ function useFlash(trigger, durationMs) {
     return visible;
 }
 
-function BidForm({ auctionId, minNext, increment, maxBidAmount, ended, onRejected }) {
+function BidForm({ auctionId, minNext, increment, maxBidAmount, ended, onRejected, onBid }) {
     const [amount, setAmount] = useState(String(minNext));
     const [error, setError] = useState('');
     const [pending, setPending] = useState(false);
@@ -48,7 +48,7 @@ function BidForm({ auctionId, minNext, increment, maxBidAmount, ended, onRejecte
         setError('');
         setSubmitted(false);
         try {
-            await api.placeBid(auctionId, value);
+            await onBid(auctionId, value);
             setSubmitted(true);
         } catch (err) {
             setError(errorMessage(err));
@@ -59,10 +59,10 @@ function BidForm({ auctionId, minNext, increment, maxBidAmount, ended, onRejecte
     };
 
     return (
-        <form noValidate onSubmit={submit} aria-busy={pending}>
+        <form noValidate onSubmit={submit} aria-busy={pending} className="bid-form">
             <label htmlFor="bid-amount" className="field-label">입찰할 금액</label>
             <div className="relative">
-                <input ref={input} id="bid-amount" type="text" inputMode="numeric" className="field text-xl font-bold font-mono pr-12" value={amount} disabled={unavailable} aria-invalid={!!error} aria-describedby={`bid-help${error ? ' bid-error' : ''}`} onChange={(event) => { setAmount(event.target.value.replace(/\D/g, '').slice(0, String(maxBidAmount).length)); setSubmitted(false); }} />
+                <input ref={input} id="bid-amount" type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off" className="field text-xl font-bold font-mono pr-12" value={amount} disabled={unavailable} aria-invalid={!!error} aria-describedby={`bid-help${error ? ' bid-error' : ''}`} onChange={(event) => { setAmount(event.target.value.replace(/\D/g, '').slice(0, String(maxBidAmount).length)); setSubmitted(false); }} />
                 <span className="absolute right-4 top-3.5 text-gray-500">원</span>
             </div>
             <div className="grid grid-cols-3 gap-2 mt-3 mb-4">{[1, 5, 10].map((multiplier) => <button key={multiplier} type="button" disabled={unavailable} onClick={() => add(increment * multiplier)} className="btn btn-secondary px-1">+{formatNumber(increment * multiplier)}원</button>)}</div>
@@ -93,7 +93,7 @@ function BidFeed({ bids, userId }) {
     );
 }
 
-export default function LiveAuction({ active, user, state, lastEvent, refresh }) {
+export default function LiveAuction({ active, user, state, lastEvent, refresh, onBid, embedded = false }) {
     const { auction, item, bids } = active;
     const { bidIncrement, maxBidAmount, clockOffset } = state;
     const remaining = useCountdown(auction.endsAt, clockOffset);
@@ -114,30 +114,31 @@ export default function LiveAuction({ active, user, state, lastEvent, refresh })
     const extendedAt = (lastEvent?.type === 'bid' && lastEvent.extended) || lastEvent?.type === 'timer' ? lastEvent.at : null;
     const showExtended = useFlash(extendedAt, 3000);
     const handleRejected = (code) => { if (code !== 'BID_TOO_LOW') refresh(); };
+    const Container = embedded ? 'section' : 'main';
 
     return (
-        <main id="main" className="page-container">
-            <div className="pt-7"><p className="text-sm text-gray-500">{state.eventTitle}</p><h1 className="section-title mt-1">지금, 마음을 이어주세요</h1></div>
+        <Container id={embedded ? undefined : 'main'} className={embedded ? '' : 'page-container'} aria-label={embedded ? '샘플 경매 화면' : undefined}>
+            {!embedded && <div className="auction-heading pt-7"><p className="text-sm text-gray-500">{state.eventTitle}</p><h1 className="section-title mt-1">지금, 마음을 이어주세요</h1></div>}
             <div className="auction-layout">
                 <section className="panel auction-main" aria-label="진행 중인 경매">
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2 flex-wrap"><span className="badge badge-green"><span className="w-1.5 h-1.5 rounded-full bg-current" />경매 진행 중</span>{showExtended && <span className="badge badge-blue" role="status">시간이 연장됐어요</span>}</div>
-                        <div className="text-right shrink-0"><p className="text-xs text-gray-500">남은 시간</p><div role="timer" aria-label={`남은 시간 ${formatTime(seconds)}`} className={`text-3xl font-bold font-mono ${seconds <= 30 ? 'text-red-600' : ''}`}>{seconds > 0 ? formatTime(seconds) : '마감 중'}</div></div>
+                        <div className="text-right shrink-0 ml-auto"><p className="text-xs text-gray-500">마감까지</p><div role="timer" aria-label={seconds > 0 ? `마감까지 ${formatTime(seconds)} 남음` : '마감 결과를 확인하고 있어요'} className={`text-2xl font-bold font-mono whitespace-nowrap ${seconds <= 30 ? 'text-red-600' : ''}`}>{seconds > 0 ? formatTime(seconds) : '마감 중'}</div></div>
                     </div>
                     <div className="auction-product">
                         {item.imageUrl && failedImage !== item.imageUrl ? <img src={item.imageUrl} alt={item.title} onError={() => setFailedImage(item.imageUrl)} /> : <div className="item-placeholder"><Icon name="gift" /></div>}
                         <div className="min-w-0"><span className="badge mb-2">{item.category || '기부 물품'}</span><h2 className="text-xl sm:text-2xl font-bold leading-snug break-words">{item.title}</h2><p className="text-sm text-gray-500 mt-2">{item.provider} 님의 나눔</p></div>
                     </div>
-                    {item.description && <p className="text-sm text-gray-600 mb-6 leading-relaxed">{item.description}</p>}
+                    {item.description && <p className="auction-description text-sm text-gray-600 mb-6 leading-relaxed">{item.description}</p>}
                     <div className="price-panel" aria-live="polite" aria-atomic="true">
                         <div className="flex justify-between items-center gap-3 min-h-7"><p className="text-sm text-gray-600">{highest ? '현재 최고가' : '시작가'}</p>{showJump && jump && <span className="badge bg-white text-primary">+{formatNumber(jump.amount)}원</span>}</div>
                         <p className="price-number">{formatNumber(currentPrice)}<span className="text-xl font-semibold ml-1.5">원</span></p>
                         {highest && <p className="text-primary text-sm mt-2 flex items-center gap-1.5"><Icon name={iAmHighest ? 'check' : 'user'} size={17} />{iAmHighest ? '내가 현재 최고 입찰자예요' : `${highest.userName} 님이 가장 높게 입찰했어요`}</p>}
                     </div>
-                    <BidForm key={auction.id} auctionId={auction.id} minNext={minNext} increment={bidIncrement} maxBidAmount={maxBidAmount} ended={remaining <= 0} onRejected={handleRejected} />
+                    <BidForm key={auction.id} auctionId={auction.id} minNext={minNext} increment={bidIncrement} maxBidAmount={maxBidAmount} ended={remaining <= 0} onRejected={handleRejected} onBid={onBid} />
                 </section>
                 <BidFeed bids={bids} userId={user.id} />
             </div>
-        </main>
+        </Container>
     );
 }
