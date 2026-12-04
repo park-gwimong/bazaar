@@ -12,10 +12,10 @@ function MyItems({ onProfile }) {
     return <MyItemsSection key={donor.id} donor={donor} />;
 }
 
-export default function ItemsPage({ mine = false, onProfile }) {
+export default function ItemsPage({ mine = false, onProfile, isAdmin = false }) {
     return <main id="main" className="page-container py-10 sm:py-12">
         <div className="flex flex-wrap items-end justify-between gap-5 mb-7"><div><p className="text-sm font-semibold text-primary mb-2">마음을 나누는 물건</p><h1 className="section-title">기부 물품</h1><p className="section-description">{mine ? '내가 기부한 물품을 확인하고, 새로운 물품을 등록하세요.' : '기부된 물품을 둘러보고, 나누고 싶은 물품도 직접 등록해보세요.'}</p></div>{!mine && <a href="/items/mine" className="btn btn-primary"><Icon name="gift" size={18} />물품 등록</a>}</div>
         <nav aria-label="기부 물품 메뉴" className="flex gap-2 mb-8 border-b pb-4"><a className={`btn ${mine ? 'btn-secondary' : 'btn-soft'}`} href="/items" aria-current={!mine ? 'page' : undefined}>전체 물품</a><a className={`btn ${mine ? 'btn-soft' : 'btn-secondary'}`} href="/items/mine" aria-current={mine ? 'page' : undefined}>내 기부 물품</a></nav>
-        {mine ? <MyItems onProfile={onProfile} /> : <ItemCatalog />}
+        {mine ? <MyItems onProfile={onProfile} /> : <ItemCatalog isAdmin={isAdmin} />}
     </main>;
 }
