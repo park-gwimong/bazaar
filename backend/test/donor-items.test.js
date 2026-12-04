@@ -145,3 +145,57 @@ test('self-registered items retain the normal auction, donor destination and set
     assert.equal((await buyer('GET', '/api/user/history')).data.history[0].paid, true);
     assert.equal((await donorClient('GET', '/api/user/items')).data.items[0].bankAccount, undefined);
 });
+
+test('donors edit and delete only their own items that are not yet queued for auction', async (t) => {
+    const server = await startTestServer();
+    t.after(() => server.close());
+    const person = server.client();
+    await person('POST', '/api/public/register', registration('수정 기부자'));
+    const donor = (await person('GET', '/api/user/donor')).data.donor;
+    const other = server.models.donors.create({ name: '남의 기부자', donationMode: 'BENEFICIARY' });
+    const foreign = server.models.items.create({ ...itemInput, donorId: other.id });
+    const item = (await person('POST', '/api/user/items', { ...itemInput, dataUrl: PNG })).data.item;
+    const firstImage = item.imageUrl;
+
+    assert.equal((await server.client()('PUT', `/api/user/items/${item.id}`, itemInput)).status, 401);
+    assert.equal((await person('PUT', `/api/user/items/${foreign.id}`, itemInput)).status, 404);
+    assert.equal((await person('DELETE', `/api/user/items/${foreign.id}`)).status, 404);
+    assert.equal((await person('PUT', '/api/user/items/abc', itemInput)).status, 404);
+    assert.deepEqual(server.models.items.get(foreign.id), foreign);
+
+    const edited = await person('PUT', `/api/user/items/${item.id}`, {
+        title: '고친 물품', startPrice: 3000, category: '도서', description: '설명 수정',
+        donorId: other.id, provider: other.name, status: 'RUNNING',
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.item.title, '고친 물품');
+    assert.equal(edited.data.item.startPrice, 3000);
+    assert.equal(edited.data.item.donorId, donor.id);
+    assert.equal(edited.data.item.status, 'NONE');
+    assert.equal(edited.data.item.imageUrl, firstImage, 'photo is kept when not sent');
+    assert.equal((await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, title: ' ' })).data.code, 'ITEM_TITLE_REQUIRED');
+    assert.equal((await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, title: ' ', dataUrl: PNG })).data.code, 'ITEM_TITLE_REQUIRED');
+    assert.equal(fs.readdirSync(server.uploadDir).length, 1, 'failed edit leaves no orphan file');
+
+    const replaced = (await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, dataUrl: PNG })).data.item;
+    assert.notEqual(replaced.imageUrl, firstImage);
+    assert.equal(fs.readdirSync(server.uploadDir).length, 1, 'previous photo is removed');
+    const cleared = (await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, removeImage: true })).data.item;
+    assert.equal(cleared.imageUrl, null);
+    assert.equal(fs.readdirSync(server.uploadDir).length, 0);
+
+    const admin = server.client();
+    await admin('POST', '/api/admin/login', { password: ADMIN_PASSWORD });
+    await admin('PUT', '/api/admin/bazaar/status', { status: 'LIVE' });
+    await admin('POST', '/api/admin/auction/standby', { itemId: item.id });
+    assert.equal((await person('PUT', `/api/user/items/${item.id}`, itemInput)).data.code, 'ITEM_LOCKED');
+    assert.equal((await person('DELETE', `/api/user/items/${item.id}`)).data.code, 'ITEM_LOCKED');
+    await admin('POST', '/api/admin/auction/standby', { itemId: item.id });
+
+    await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, dataUrl: PNG });
+    assert.equal(fs.readdirSync(server.uploadDir).length, 1);
+    assert.equal((await person('DELETE', `/api/user/items/${item.id}`)).status, 200);
+    assert.equal(server.models.items.get(item.id), null);
+    assert.equal(fs.readdirSync(server.uploadDir).length, 0);
+    assert.equal((await person('DELETE', `/api/user/items/${item.id}`)).status, 404);
+});

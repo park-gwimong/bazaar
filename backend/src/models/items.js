@@ -53,6 +53,15 @@ module.exports = (db, donors) => {
         if (!row) throw notFound('ITEM_NOT_FOUND', '물품을 찾을 수 없습니다.');
         return row;
     };
+    /** Another donor's item reads as missing so ids of foreign items are not confirmed. */
+    const requireOwnedEditable = (id, donorId) => {
+        const row = Number.isSafeInteger(id) ? getRow(id) : null;
+        if (!row || row.donor_id !== donorId) throw notFound('ITEM_NOT_FOUND', '물품을 찾을 수 없습니다.');
+        if ((row.status || ITEM_STATUS.NONE) !== ITEM_STATUS.NONE) {
+            throw conflict('ITEM_LOCKED', '경매 순서에 오른 물품은 수정하거나 삭제할 수 없어요. 운영진에게 문의해주세요.');
+        }
+        return row;
+    };
 
     const resolveDonor = (item) => item.donorId ? donors.get(item.donorId) : donors.findOrCreate(item.provider);
     const insert = (item, imageFile = null) => {
@@ -177,6 +186,33 @@ module.exports = (db, donors) => {
                 ).run(next.title, next.startPrice, donor.name, donor.id, next.category, next.description, id);
             })();
             return serializeItem(getRow(id));
+        },
+
+        /**
+         * Donor self-service edit. Only the donor's own items that are not yet queued for auction can change.
+         * `imageFile`: undefined keeps the photo, null clears it, a file name replaces it.
+         * Returns the updated item and the previous image file name when it was replaced or cleared.
+         */
+        updateForDonor(id, donorId, input, imageFile) {
+            const next = parseItemInput({ ...input, donorId, provider: '' });
+            const previousImage = db.transaction(() => {
+                const row = requireOwnedEditable(id, donorId);
+                const image = imageFile === undefined ? row.image_path : imageFile;
+                db.prepare(
+                    'UPDATE items SET title = ?, start_price = ?, category = ?, description = ?, image_path = ? WHERE id = ?'
+                ).run(next.title, next.startPrice, next.category, next.description, image, id);
+                return imageFile === undefined ? null : row.image_path || null;
+            })();
+            return { item: serializeItem(getRow(id)), previousImage };
+        },
+
+        /** Donor self-service delete; same ownership and status rules as updateForDonor. Returns the image file name. */
+        removeForDonor(id, donorId) {
+            return db.transaction(() => {
+                const row = requireOwnedEditable(id, donorId);
+                db.prepare('DELETE FROM items WHERE id = ?').run(id);
+                return row.image_path || null;
+            })();
         },
 
         /** Sets (or clears, with null) the image file name. Returns the previous file name. */

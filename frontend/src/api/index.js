@@ -27,6 +27,8 @@ export const api = {
     updateMyDonor: (donor) => http.put('/user/donor', donor).then(data),
     getMyItems: (params) => http.get('/user/items', { params }).then(data),
     createMyItem: (item) => http.post('/user/items', item).then(data),
+    updateMyItem: (id, item) => http.put(`/user/items/${id}`, item).then(data),
+    deleteMyItem: (id) => http.delete(`/user/items/${id}`).then(data),
     placeBid: (auctionId, amount) => http.post('/user/bids', { auctionId, amount }).then(data),
 
     // Admin

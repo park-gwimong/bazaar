@@ -54,6 +54,27 @@ module.exports = ({ models, broadcaster, imageStore }) => {
         broadcaster.items();
         res.status(201).json({ item });
     });
+    router.put('/items/:id', (req, res) => {
+        const donor = models.donors.requireForUser(req.session.userId);
+        const { title, startPrice, category, description, dataUrl, removeImage } = req.body || {};
+        const imageFile = dataUrl != null ? imageStore.save(dataUrl) : removeImage === true ? null : undefined;
+        let result;
+        try {
+            result = models.items.updateForDonor(Number(req.params.id), donor.id, { title, startPrice, category, description }, imageFile);
+        } catch (err) {
+            if (imageFile) imageStore.remove(imageFile);
+            throw err;
+        }
+        imageStore.remove(result.previousImage);
+        broadcaster.items();
+        res.json({ item: result.item });
+    });
+    router.delete('/items/:id', (req, res) => {
+        const donor = models.donors.requireForUser(req.session.userId);
+        imageStore.remove(models.items.removeForDonor(Number(req.params.id), donor.id));
+        broadcaster.items();
+        res.json({ success: true });
+    });
 
     /** Place a bid. The bidder is always the session user, never a value sent by the client. */
     router.post('/bids', (req, res) => {

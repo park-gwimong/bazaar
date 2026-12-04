@@ -4,8 +4,12 @@ import Icon from '../common/Icon';
 
 const statusLabel = { NONE: '등록 완료', STANDBY: '다음 순서', RUNNING: '경매 중', CLOSED: '경매 종료' };
 
-export default function ItemCard({ item, showStatus = false }) {
+export default function ItemCard({ item, showStatus = false, actions = null }) {
     const [failedImage, setFailedImage] = useState(null);
+    const summary = (spacing) => <div className={`flex items-end justify-between gap-3 ${spacing} border-t border-gray-100`}>
+        <p className="text-sm text-gray-500 min-w-0 break-words"><span className="text-gray-700 font-medium">{item.provider}</span> 님의 나눔</p>
+        <div className="text-right shrink-0"><p className="text-xs text-gray-500 mb-0.5">시작가</p><p className="font-bold text-primary font-mono">{formatWon(item.startPrice)}</p></div>
+    </div>;
     return (
         <article className="item-card">
             <div className="item-media">
@@ -16,10 +20,7 @@ export default function ItemCard({ item, showStatus = false }) {
                 {showStatus && <span className={`badge mb-3 ${item.status === 'RUNNING' ? 'badge-green' : 'badge-blue'}`}>{statusLabel[item.status] || '등록 완료'}</span>}
                 <h3 className="font-bold text-lg leading-snug break-words">{item.title}</h3>
                 {item.description && <p className="text-sm text-gray-500 mt-2 line-clamp-2">{item.description}</p>}
-                <div className="flex items-end justify-between gap-3 mt-5 pt-4 border-t border-gray-100">
-                    <p className="text-sm text-gray-500 min-w-0 break-words"><span className="text-gray-700 font-medium">{item.provider}</span> 님의 나눔</p>
-                    <div className="text-right shrink-0"><p className="text-xs text-gray-500 mb-0.5">시작가</p><p className="font-bold text-primary font-mono">{formatWon(item.startPrice)}</p></div>
-                </div>
+                {actions ? <div>{summary('pt-4')}<div className="flex flex-wrap gap-2 mt-4">{actions}</div></div> : summary('mt-5 pt-4')}
             </div>
         </article>
     );
