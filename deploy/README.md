@@ -49,7 +49,16 @@ docker compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile
 4. 컨테이너 안과 Caddy(HTTPS)를 거쳐 `/api/public/state` 응답을 확인합니다. 실패하면 이전 `APP_IMAGE`로 되돌려 재시작합니다.
 5. 성공하면 최근 5개를 제외한 `bazaar-app` 이미지를 정리합니다.
 
-워크플로는 `APP_IMAGE`만 바꿉니다. `compose.yml`, `Caddyfile`, `credentials.env`는 서버의 파일을 그대로 사용하므로 변경 시 아래 안내대로 직접 반영합니다. 러너 실행 계정(`ubuntu`)은 `docker` 그룹에 속하고, `/opt/bazaar`에 들어갈 수 있어야(`x`) 하며, `/opt/bazaar/.env` 쓰기와 `/opt/bazaar/credentials.env` 읽기 권한이 있어야 합니다. `docker compose`는 모든 명령에서 `credentials.env`를 읽습니다. 권한이 부족하면 사전 점검 단계에서 서버를 변경하기 전에 중단합니다. 배포 전 승인이 필요하면 GitHub **Settings → Environments → production**에 Required reviewers를 지정합니다.
+워크플로는 `APP_IMAGE`만 바꿉니다. `compose.yml`, `Caddyfile`, `credentials.env`는 서버의 파일을 그대로 사용하므로 변경 시 아래 안내대로 직접 반영합니다. 러너 실행 계정(`ubuntu`)은 `docker` 그룹에 속하고, `/opt/bazaar`에 들어갈 수 있어야(`x`) 하며, `/opt/bazaar/.env` 쓰기와 `/opt/bazaar/credentials.env` 읽기 권한이 있어야 합니다. `docker compose`는 모든 명령에서 `credentials.env`를 읽습니다. 권한이 부족하면 사전 점검 단계에서 서버를 변경하기 전에 중단합니다.
+
+### 배포 승인
+
+GitHub **Settings → Environments → production**에 다음 보호 규칙이 설정되어 있습니다.
+
+- **Required reviewers**: `park-gwimong`. 본인이 푸시한 배포도 승인할 수 있도록 *Prevent self-review*는 끕니다.
+- **Deployment branches**: `master`만 허용합니다. 다른 브랜치에서 Deploy를 수동 실행하면 승인 단계 전에 거부됩니다.
+
+CI가 성공하면 Deploy 실행이 **Waiting** 상태로 멈추고 승인자에게 알림이 갑니다. Actions의 해당 실행 화면에서 **Review deployments → production → Approve and deploy**를 누르면 배포가 시작되고, **Reject**하면 서버를 변경하지 않고 끝납니다. 30일 안에 승인하지 않으면 자동 취소됩니다. 배포는 한 번에 하나만 실행됩니다(`concurrency: deploy-production`). 여러 커밋이 연달아 푸시되어 승인 대기가 쌓이면 최신 커밋의 실행을 승인하고 나머지는 거절합니다. 각 배포는 해당 커밋 전체를 빌드하므로 최신 실행만으로 이전 변경도 함께 반영됩니다.
 
 롤백은 이전 이미지를 사용하며 DB는 되돌리지 않습니다. 스키마 변경을 되돌려야 할 때는 배포 직전 백업으로 DB를 복구합니다.
 
