@@ -1,0 +1,93 @@
+name: Deploy
+
+# Runs on the self-hosted runner installed on the production server.
+# After CI passes on master (or when started by hand), it builds the image on the server,
+# backs up the database, switches APP_IMAGE in /opt/bazaar/.env and restarts with compose.
+# A failed health check restores the previous image.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  DEPLOY_DIR: /opt/bazaar
+  DOMAIN: bazaar.pabloair.com
+
+jobs:
+  deploy:
+    name: Deploy to production
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: [self-hosted, Linux]
+    environment:
+      name: production
+      url: https://bazaar.pabloair.com
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Preflight
+        run: |
+          docker version --format 'docker {{.Server.Version}}'
+          docker compose version
+          test -w "$DEPLOY_DIR/.env" || { echo "::error::$DEPLOY_DIR/.env is missing or not writable by $(whoami)"; exit 1; }
+          test -f "$DEPLOY_DIR/compose.yml" || { echo "::error::$DEPLOY_DIR/compose.yml is missing"; exit 1; }
+          PREVIOUS_IMAGE=$(sed -n 's/^APP_IMAGE=//p' "$DEPLOY_DIR/.env")
+          echo "PREVIOUS_IMAGE=$PREVIOUS_IMAGE" >> "$GITHUB_ENV"
+          echo "NEW_IMAGE=bazaar-app:$(date -u +%Y%m%d)-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: |
+          docker build -t "$NEW_IMAGE" .
+          echo "Built $NEW_IMAGE (previous: $PREVIOUS_IMAGE)"
+
+      - name: Back up database
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: |
+          if [ -z "$(docker compose ps -q app)" ]; then echo "App is not running; skipping backup."; exit 0; fi
+          docker compose exec -T app node -e 'const fs=require("node:fs"); const Database=require("better-sqlite3"); const db=new Database("/data/bazaar.db",{readonly:true}); fs.mkdirSync("/data/backups",{recursive:true}); const file="/data/backups/bazaar-"+new Date().toISOString().replaceAll(":","-")+".db"; db.backup(file).then(()=>{db.close(); console.log(file);});'
+          # Keep the 20 most recent backups.
+          docker compose exec -T app sh -c 'ls -1t /data/backups/bazaar-*.db | tail -n +21 | xargs -r rm -f'
+
+      - name: Switch image and restart
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: |
+          sed -i "s|^APP_IMAGE=.*|APP_IMAGE=$NEW_IMAGE|" .env
+          docker compose up -d --wait --wait-timeout 120
+
+      - name: Health check
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: |
+          test "$(docker inspect bazaar-app --format '{{.Config.Image}}')" = "$NEW_IMAGE"
+          docker compose exec -T app wget -qO- http://127.0.0.1:3000/api/public/state > /dev/null
+          # Through Caddy and TLS on this host, without depending on hairpin NAT.
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/public/state" > /dev/null; then
+              echo "Deployed $NEW_IMAGE"; exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::https://$DOMAIN did not respond"; exit 1
+
+      - name: Roll back on failure
+        if: failure() && env.PREVIOUS_IMAGE != ''
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: |
+          echo "::warning::Rolling back to $PREVIOUS_IMAGE"
+          sed -i "s|^APP_IMAGE=.*|APP_IMAGE=$PREVIOUS_IMAGE|" .env
+          docker compose up -d --wait --wait-timeout 120
+          docker compose ps
+
+      - name: Remove old images
+        if: success()
+        run: |
+          # Keep the 5 newest bazaar-app images for manual rollback.
+          docker images bazaar-app --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | sort -r | tail -n +6 | cut -f2 | xargs -r docker rmi || true
+          docker image prune -f

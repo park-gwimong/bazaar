@@ -39,7 +39,21 @@ docker compose exec -T proxy caddy validate --config /etc/caddy/Caddyfile
 docker compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-## 업데이트
+## 자동 배포 (GitHub Actions)
+
+운영 서버에 저장소용 self-hosted 러너(`self-hosted`, `Linux` 라벨)가 설치되어 있습니다. `master`에 푸시해 **CI**가 성공하면 `.github/workflows/deploy.yml`이 러너에서 다음을 실행합니다. GitHub의 **Actions → Deploy → Run workflow**로 직접 실행할 수도 있습니다.
+
+1. 커밋을 체크아웃해 서버에서 `bazaar-app:YYYYMMDD-<커밋7자리>` 이미지를 빌드합니다.
+2. 아래 [데이터 백업](#데이터-백업) 방식으로 DB 스냅샷을 `/data/backups`에 만듭니다. 최근 20개만 유지합니다.
+3. `/opt/bazaar/.env`의 `APP_IMAGE`를 새 이미지로 바꾸고 `docker compose up -d --wait`로 재시작합니다.
+4. 컨테이너 안과 Caddy(HTTPS)를 거쳐 `/api/public/state` 응답을 확인합니다. 실패하면 이전 `APP_IMAGE`로 되돌려 재시작합니다.
+5. 성공하면 최근 5개를 제외한 `bazaar-app` 이미지를 정리합니다.
+
+워크플로는 `APP_IMAGE`만 바꿉니다. `compose.yml`, `Caddyfile`, `credentials.env`는 서버의 파일을 그대로 사용하므로 변경 시 아래 안내대로 직접 반영합니다. 러너 실행 계정은 `docker` 명령을 쓸 수 있어야 하고 `/opt/bazaar/.env`에 쓰기 권한이 있어야 합니다. 배포 전 승인이 필요하면 GitHub **Settings → Environments → production**에 Required reviewers를 지정합니다.
+
+롤백은 이전 이미지를 사용하며 DB는 되돌리지 않습니다. 스키마 변경을 되돌려야 할 때는 배포 직전 백업으로 DB를 복구합니다.
+
+## 수동 업데이트
 
 로컬 작업 폴더에서 버전 태그를 변경해 이미지를 빌드하고 저장합니다. 커밋되지 않은 최신 코드도 이미지에 포함됩니다. `.env`, 로컬 DB, 사진은 이미지에 포함되지 않습니다.
 
