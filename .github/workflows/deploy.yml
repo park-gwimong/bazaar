@@ -59,7 +59,9 @@ jobs:
       - name: Switch image and restart
         working-directory: ${{ env.DEPLOY_DIR }}
         run: |
-          sed -i "s|^APP_IMAGE=.*|APP_IMAGE=$NEW_IMAGE|" .env
+          # Write in place rather than sed -i, so only .env (not /opt/bazaar) must be writable.
+          updated=$(sed "s|^APP_IMAGE=.*|APP_IMAGE=$NEW_IMAGE|" .env)
+          printf '%s\n' "$updated" > .env
           docker compose up -d --wait --wait-timeout 120
 
       - name: Health check
@@ -81,7 +83,9 @@ jobs:
         working-directory: ${{ env.DEPLOY_DIR }}
         run: |
           echo "::warning::Rolling back to $PREVIOUS_IMAGE"
-          sed -i "s|^APP_IMAGE=.*|APP_IMAGE=$PREVIOUS_IMAGE|" .env
+          # Write in place rather than sed -i, so only .env (not /opt/bazaar) must be writable.
+          updated=$(sed "s|^APP_IMAGE=.*|APP_IMAGE=$PREVIOUS_IMAGE|" .env)
+          printf '%s\n' "$updated" > .env
           docker compose up -d --wait --wait-timeout 120
           docker compose ps
 
