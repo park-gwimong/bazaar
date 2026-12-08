@@ -146,6 +146,42 @@ test('self-registered items retain the normal auction, donor destination and set
     assert.equal((await donorClient('GET', '/api/user/items')).data.items[0].bankAccount, undefined);
 });
 
+test('administrators edit and delete items registered by any donor, except while the auction is running', async (t) => {
+    const server = await startTestServer();
+    t.after(() => server.close());
+    const person = server.client();
+    await person('POST', '/api/public/register', registration('관리 대상 기부자'));
+    const donor = (await person('GET', '/api/user/donor')).data.donor;
+    const item = (await person('POST', '/api/user/items', { ...itemInput, dataUrl: PNG })).data.item;
+    const kept = (await person('POST', '/api/user/items', { ...itemInput, title: '경매할 물품' })).data.item;
+    const admin = server.client();
+    await admin('POST', '/api/admin/login', { password: ADMIN_PASSWORD });
+
+    const edited = await admin('PUT', `/api/admin/items/${item.id}`, {
+        title: '관리자가 고친 물품', startPrice: 5000, category: '도서', description: '관리자 수정', donorId: donor.id,
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.item.title, '관리자가 고친 물품');
+    assert.equal(edited.data.item.startPrice, 5000);
+    assert.equal(edited.data.item.donorId, donor.id, 'the item still belongs to the donor');
+    assert.equal(edited.data.item.imageUrl, item.imageUrl);
+    const own = (await person('GET', '/api/user/items')).data.items.find((row) => row.id === item.id);
+    assert.equal(own.title, '관리자가 고친 물품', 'the donor sees the administrator edit');
+
+    assert.equal(fs.readdirSync(server.uploadDir).length, 1);
+    assert.equal((await admin('DELETE', `/api/admin/items/${item.id}`)).status, 200);
+    assert.equal(server.models.items.get(item.id), null);
+    assert.equal(fs.readdirSync(server.uploadDir).length, 0, 'the donor photo is removed with the item');
+    assert.deepEqual((await person('GET', '/api/user/items')).data.items.map((row) => row.id), [kept.id]);
+
+    await admin('PUT', '/api/admin/bazaar/status', { status: 'LIVE' });
+    await admin('POST', '/api/admin/auction/standby', { itemId: kept.id });
+    await admin('POST', '/api/admin/auction/start', { itemId: kept.id });
+    assert.equal((await admin('DELETE', `/api/admin/items/${kept.id}`)).data.code, 'ITEM_RUNNING');
+    assert.equal((await admin('PUT', `/api/admin/items/${kept.id}`, { ...itemInput, startPrice: 9000, donorId: donor.id })).data.code, 'ITEM_PRICE_LOCKED');
+    assert.notEqual(server.models.items.get(kept.id), null);
+});
+
 test('donors edit and delete only their own items that are not yet queued for auction', async (t) => {
     const server = await startTestServer();
     t.after(() => server.close());
