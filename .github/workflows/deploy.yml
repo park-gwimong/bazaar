@@ -39,6 +39,9 @@ jobs:
           docker compose version
           test -w "$DEPLOY_DIR/.env" || { echo "::error::$DEPLOY_DIR/.env is missing or not writable by $(whoami)"; exit 1; }
           test -f "$DEPLOY_DIR/compose.yml" || { echo "::error::$DEPLOY_DIR/compose.yml is missing"; exit 1; }
+          # docker compose reads credentials.env for every command, including ps and exec.
+          test -r "$DEPLOY_DIR/credentials.env" || { echo "::error::$DEPLOY_DIR/credentials.env is missing or not readable by $(whoami)"; exit 1; }
+          (cd "$DEPLOY_DIR" && docker compose config --quiet)
           PREVIOUS_IMAGE=$(sed -n 's/^APP_IMAGE=//p' "$DEPLOY_DIR/.env")
           echo "PREVIOUS_IMAGE=$PREVIOUS_IMAGE" >> "$GITHUB_ENV"
           echo "NEW_IMAGE=bazaar-app:$(date -u +%Y%m%d)-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
@@ -62,6 +65,7 @@ jobs:
           # Write in place rather than sed -i, so only .env (not /opt/bazaar) must be writable.
           updated=$(sed "s|^APP_IMAGE=.*|APP_IMAGE=$NEW_IMAGE|" .env)
           printf '%s\n' "$updated" > .env
+          echo "SWITCHED=1" >> "$GITHUB_ENV"
           docker compose up -d --wait --wait-timeout 120
 
       - name: Health check
@@ -79,7 +83,8 @@ jobs:
           echo "::error::https://$DOMAIN did not respond"; exit 1
 
       - name: Roll back on failure
-        if: failure() && env.PREVIOUS_IMAGE != ''
+        # Only after .env was switched; earlier failures leave production untouched.
+        if: failure() && env.SWITCHED == '1' && env.PREVIOUS_IMAGE != ''
         working-directory: ${{ env.DEPLOY_DIR }}
         run: |
           echo "::warning::Rolling back to $PREVIOUS_IMAGE"
