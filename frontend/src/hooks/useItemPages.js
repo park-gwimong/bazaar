@@ -53,5 +53,9 @@ export default function useItemPages(fetchPage, pageLimit = 9) {
     const retry = () => {
         if (!pending.current) fetchItems(retryCursor.current);
     };
-    return { items, loading, error, hasMore: !!nextCursor, loadMore, retry, refresh: fetchItems };
+    /** Patches one loaded item in place, e.g. after a like. */
+    const updateItem = useCallback((id, patch) => {
+        setItems((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } : item));
+    }, []);
+    return { items, loading, error, hasMore: !!nextCursor, loadMore, retry, refresh: fetchItems, updateItem };
 }

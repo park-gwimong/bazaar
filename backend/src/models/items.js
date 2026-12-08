@@ -13,7 +13,16 @@ const serializeItem = (row) =>
         description: row.description || null,
         imageUrl: row.image_path ? `/uploads/${row.image_path}` : null,
         status: row.status || ITEM_STATUS.NONE,
+        likeCount: row.like_count || 0,
+        liked: !!row.liked,
     } : null;
+
+/** Item columns plus the like count and whether the viewer (first bound parameter, or null) liked it. */
+const ITEM_WITH_LIKES = `
+    SELECT i.*,
+        (SELECT COUNT(*) FROM item_likes l WHERE l.item_id = i.id) AS like_count,
+        EXISTS (SELECT 1 FROM item_likes l WHERE l.item_id = i.id AND l.user_id = ?) AS liked
+    FROM items i`;
 
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 
@@ -124,12 +133,12 @@ module.exports = (db, donors) => {
                 });
         },
 
-        /** Public preview list (newest first), cursor-paginated by id. */
-        listPage(cursor, limit = 10) {
+        /** Public preview list (newest first), cursor-paginated by id. `viewerId` marks the viewer's likes. */
+        listPage(cursor, limit = 10, viewerId = null) {
             const size = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 50);
             const rows = cursor
-                ? db.prepare('SELECT * FROM items WHERE id < ? ORDER BY id DESC LIMIT ?').all(cursor, size)
-                : db.prepare('SELECT * FROM items ORDER BY id DESC LIMIT ?').all(size);
+                ? db.prepare(`${ITEM_WITH_LIKES} WHERE i.id < ? ORDER BY i.id DESC LIMIT ?`).all(viewerId, cursor, size)
+                : db.prepare(`${ITEM_WITH_LIKES} ORDER BY i.id DESC LIMIT ?`).all(viewerId, size);
             return {
                 items: rows.map(serializeItem),
                 nextCursor: rows.length === size ? rows[rows.length - 1].id : null,
@@ -137,12 +146,31 @@ module.exports = (db, donors) => {
         },
 
         /** The caller must resolve donorId from the authenticated account for self-service lists. */
-        listForDonor(donorId, cursor, limit = 9) {
+        listForDonor(donorId, cursor, limit = 9, viewerId = null) {
             const size = Math.min(Math.max(parseInt(limit, 10) || 9, 1), 50);
             const rows = cursor
-                ? db.prepare('SELECT * FROM items WHERE donor_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(donorId, cursor, size + 1)
-                : db.prepare('SELECT * FROM items WHERE donor_id = ? ORDER BY id DESC LIMIT ?').all(donorId, size + 1);
+                ? db.prepare(`${ITEM_WITH_LIKES} WHERE i.donor_id = ? AND i.id < ? ORDER BY i.id DESC LIMIT ?`).all(viewerId, donorId, cursor, size + 1)
+                : db.prepare(`${ITEM_WITH_LIKES} WHERE i.donor_id = ? ORDER BY i.id DESC LIMIT ?`).all(viewerId, donorId, size + 1);
             return { items: rows.slice(0, size).map(serializeItem), nextCursor: rows.length > size ? rows[size - 1].id : null };
+        },
+
+        /** Items the user liked (newest item first), cursor-paginated by id. */
+        listLikedBy(userId, cursor, limit = 9) {
+            const size = Math.min(Math.max(parseInt(limit, 10) || 9, 1), 50);
+            const mine = 'EXISTS (SELECT 1 FROM item_likes m WHERE m.item_id = i.id AND m.user_id = ?)';
+            const rows = cursor
+                ? db.prepare(`${ITEM_WITH_LIKES} WHERE ${mine} AND i.id < ? ORDER BY i.id DESC LIMIT ?`).all(userId, userId, cursor, size + 1)
+                : db.prepare(`${ITEM_WITH_LIKES} WHERE ${mine} ORDER BY i.id DESC LIMIT ?`).all(userId, userId, size + 1);
+            return { items: rows.slice(0, size).map(serializeItem), nextCursor: rows.length > size ? rows[size - 1].id : null };
+        },
+
+        /** Adds or removes the user's like. Idempotent. Returns the item's like state for that user. */
+        setLike(id, userId, liked) {
+            if (!Number.isSafeInteger(id) || !getRow(id)) throw notFound('ITEM_NOT_FOUND', '물품을 찾을 수 없습니다.');
+            if (liked) db.prepare('INSERT OR IGNORE INTO item_likes (user_id, item_id) VALUES (?, ?)').run(userId, id);
+            else db.prepare('DELETE FROM item_likes WHERE user_id = ? AND item_id = ?').run(userId, id);
+            const { count } = db.prepare('SELECT COUNT(*) AS count FROM item_likes WHERE item_id = ?').get(id);
+            return { itemId: id, liked: !!liked, likeCount: count };
         },
 
         create(input, imageFile = null) {

@@ -29,6 +29,9 @@ export const api = {
     createMyItem: (item) => http.post('/user/items', item).then(data),
     updateMyItem: (id, item) => http.put(`/user/items/${id}`, item).then(data),
     deleteMyItem: (id) => http.delete(`/user/items/${id}`).then(data),
+    getLikedItems: (params) => http.get('/user/items/liked', { params }).then(data),
+    likeItem: (id) => http.put(`/user/items/${id}/like`).then(data),
+    unlikeItem: (id) => http.delete(`/user/items/${id}/like`).then(data),
     placeBid: (auctionId, amount) => http.post('/user/bids', { auctionId, amount }).then(data),
 
     // Admin

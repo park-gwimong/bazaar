@@ -6,7 +6,7 @@ import AdminLoginPage from './pages/AdminLoginPage';
 
 const path = window.location.pathname.replace(/\/+$/, '') || '/';
 const isAdminRoute = path.startsWith('/admin');
-const pageNames = { '/': '홈', '/items': '기부 물품', '/items/mine': '내 기부 물품', '/history': '낙찰 내역', '/auction': '경매' };
+const pageNames = { '/': '홈', '/items': '기부 물품', '/items/liked': '좋아요한 물품', '/items/mine': '내 기부 물품', '/history': '낙찰 내역', '/auction': '경매' };
 
 export default function LiveApp() {
     const { state, lastEvent, failed, refresh, setUser } = useBazaarState();

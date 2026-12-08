@@ -14,7 +14,7 @@ module.exports = ({ models, broadcaster }) => {
 
     router.get('/items', (req, res) => {
         const cursor = parseInt(req.query.cursor, 10) || null;
-        res.json(models.items.listPage(cursor, req.query.limit));
+        res.json(models.items.listPage(cursor, req.query.limit, req.session?.userId || null));
     });
 
     router.get('/ranking', (req, res) => {

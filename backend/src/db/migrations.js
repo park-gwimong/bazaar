@@ -118,6 +118,19 @@ const migrations = [
         addColumnIfMissing(db, 'donors', 'owner_user_id', 'INTEGER REFERENCES users(id)');
         db.exec('CREATE UNIQUE INDEX idx_donors_owner ON donors(owner_user_id)');
     },
+
+    // 6. Participants like items. A like disappears with its item.
+    function itemLikes(db) {
+        db.exec(`
+            CREATE TABLE item_likes (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, item_id)
+            );
+            CREATE INDEX idx_item_likes_item ON item_likes(item_id);
+        `);
+    },
 ];
 
 function migrate(db) {

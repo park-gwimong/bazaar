@@ -37,7 +37,17 @@ module.exports = ({ models, broadcaster, imageStore }) => {
 
     router.get('/items', (req, res) => {
         const donor = models.donors.requireForUser(req.session.userId);
-        res.json(models.items.listForDonor(donor.id, parseInt(req.query.cursor, 10) || null, req.query.limit));
+        res.json(models.items.listForDonor(donor.id, parseInt(req.query.cursor, 10) || null, req.query.limit, req.session.userId));
+    });
+    router.get('/items/liked', (req, res) => {
+        res.json(models.items.listLikedBy(req.session.userId, parseInt(req.query.cursor, 10) || null, req.query.limit));
+    });
+    // Likes are personal and frequent, so they are not broadcast; counts refresh with the next item update.
+    router.put('/items/:id/like', (req, res) => {
+        res.json(models.items.setLike(Number(req.params.id), req.session.userId, true));
+    });
+    router.delete('/items/:id/like', (req, res) => {
+        res.json(models.items.setLike(Number(req.params.id), req.session.userId, false));
     });
     router.post('/items', (req, res) => {
         const donor = models.donors.requireForUser(req.session.userId);
