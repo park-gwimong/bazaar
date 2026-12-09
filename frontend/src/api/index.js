@@ -13,6 +13,7 @@ export const api = {
     // Public
     getState: () => http.get('/public/state').then(data),
     getItems: (params) => http.get('/public/items', { params }).then(data),
+    getItemLikers: (id) => http.get(`/public/items/${id}/likers`).then(data),
     getRanking: () => http.get('/public/ranking').then(data),
     enter: (name, pin) => http.post('/public/enter', { name, pin }).then(data),
     login: (name, pin) => http.post('/public/login', { name, pin }).then(data),

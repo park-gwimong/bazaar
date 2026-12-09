@@ -203,6 +203,14 @@ button.like-button:hover { border-color: var(--color-danger); }
 button.like-button:active { transform: scale(0.94); }
 button.like-button:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 2px; }
 .like-button.is-liked { color: var(--color-danger); border-color: var(--color-danger); }
+.likers-summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-left: -6px; padding: 4px 6px; border-radius: 12px; font-size: 14px; text-align: left; color: var(--text-muted); cursor: pointer; }
+.likers-summary b { font-weight: 700; color: var(--text-body); }
+.likers-summary:hover { background: var(--primary-soft); }
+.likers-summary:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 2px; }
+.avatar-stack { display: inline-flex; flex-shrink: 0; }
+.avatar-mini { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; font-size: 11px; font-weight: 700; color: rgb(var(--color-primary)); background: var(--primary-soft); box-shadow: 0 0 0 2px var(--surface); }
+.avatar-mini + .avatar-mini { margin-left: -8px; }
+.avatar-mini.is-me { color: white; background: var(--color-danger); }
 .item-placeholder { height: 100%; display: flex; align-items: center; justify-content: center; background: var(--primary-soft); color: var(--primary-art); }
 .item-card:nth-child(3n + 2) .item-placeholder { background: #edf5f0; color: #449779; }
 .item-card:nth-child(3n) .item-placeholder { background: #f0edfa; color: #8b77c4; }

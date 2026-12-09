@@ -15,7 +15,13 @@ const serializeItem = (row) =>
         status: row.status || ITEM_STATUS.NONE,
         likeCount: row.like_count || 0,
         liked: !!row.liked,
+        ...(row.liker_names ? { likerNames: row.liker_names } : {}),
     } : null;
+
+/** How many liker names an item carries; the rest are only counted. */
+const LIKER_PREVIEW = 3;
+/** The full likers list is capped; a bazaar never comes close. */
+const LIKER_LIST_MAX = 500;
 
 /** Item columns plus the like count and whether the viewer (first bound parameter, or null) liked it. */
 const ITEM_WITH_LIKES = `
@@ -71,6 +77,15 @@ module.exports = (db, donors) => {
         }
         return row;
     };
+
+    // Like SNS feeds, the viewer is left out of the names: the client shows them as "회원님" from `liked`.
+    const recentLikers = db.prepare(`
+        SELECT u.name FROM item_likes l JOIN users u ON u.id = l.user_id
+        WHERE l.item_id = ? AND l.user_id IS NOT ? ORDER BY l.created_at DESC, l.rowid DESC LIMIT ${LIKER_PREVIEW}
+    `);
+    const likerNames = (itemId, viewerId) => recentLikers.all(itemId, viewerId).map((row) => row.name);
+    /** Serializes list rows with the names of their most recent likers other than the viewer. */
+    const withLikers = (viewerId) => (row) => serializeItem({ ...row, liker_names: row.like_count ? likerNames(row.id, viewerId) : [] });
 
     const resolveDonor = (item) => item.donorId ? donors.get(item.donorId) : donors.findOrCreate(item.provider);
     const insert = (item, imageFile = null) => {
@@ -140,7 +155,7 @@ module.exports = (db, donors) => {
                 ? db.prepare(`${ITEM_WITH_LIKES} WHERE i.id < ? ORDER BY i.id DESC LIMIT ?`).all(viewerId, cursor, size)
                 : db.prepare(`${ITEM_WITH_LIKES} ORDER BY i.id DESC LIMIT ?`).all(viewerId, size);
             return {
-                items: rows.map(serializeItem),
+                items: rows.map(withLikers(viewerId)),
                 nextCursor: rows.length === size ? rows[rows.length - 1].id : null,
             };
         },
@@ -151,7 +166,7 @@ module.exports = (db, donors) => {
             const rows = cursor
                 ? db.prepare(`${ITEM_WITH_LIKES} WHERE i.donor_id = ? AND i.id < ? ORDER BY i.id DESC LIMIT ?`).all(viewerId, donorId, cursor, size + 1)
                 : db.prepare(`${ITEM_WITH_LIKES} WHERE i.donor_id = ? ORDER BY i.id DESC LIMIT ?`).all(viewerId, donorId, size + 1);
-            return { items: rows.slice(0, size).map(serializeItem), nextCursor: rows.length > size ? rows[size - 1].id : null };
+            return { items: rows.slice(0, size).map(withLikers(viewerId)), nextCursor: rows.length > size ? rows[size - 1].id : null };
         },
 
         /** Items the user liked (newest item first), cursor-paginated by id. */
@@ -161,16 +176,27 @@ module.exports = (db, donors) => {
             const rows = cursor
                 ? db.prepare(`${ITEM_WITH_LIKES} WHERE ${mine} AND i.id < ? ORDER BY i.id DESC LIMIT ?`).all(userId, userId, cursor, size + 1)
                 : db.prepare(`${ITEM_WITH_LIKES} WHERE ${mine} ORDER BY i.id DESC LIMIT ?`).all(userId, userId, size + 1);
-            return { items: rows.slice(0, size).map(serializeItem), nextCursor: rows.length > size ? rows[size - 1].id : null };
+            return { items: rows.slice(0, size).map(withLikers(userId)), nextCursor: rows.length > size ? rows[size - 1].id : null };
         },
 
-        /** Adds or removes the user's like. Idempotent. Returns the item's like state for that user. */
+        /** Everyone who liked the item, most recent first, with the viewer marked. */
+        listLikers(id, viewerId = null) {
+            if (!Number.isSafeInteger(id) || !getRow(id)) throw notFound('ITEM_NOT_FOUND', '물품을 찾을 수 없습니다.');
+            const likers = db.prepare(`
+                SELECT u.id, u.name FROM item_likes l JOIN users u ON u.id = l.user_id
+                WHERE l.item_id = ? ORDER BY l.created_at DESC, l.rowid DESC LIMIT ${LIKER_LIST_MAX}
+            `).all(id);
+            const { count } = db.prepare('SELECT COUNT(*) AS count FROM item_likes WHERE item_id = ?').get(id);
+            return { likers: likers.map((row) => ({ name: row.name, me: row.id === viewerId })), total: count };
+        },
+
+        /** Adds or removes the user's like. Idempotent. Returns the item's like state for that user and its most recent other likers. */
         setLike(id, userId, liked) {
             if (!Number.isSafeInteger(id) || !getRow(id)) throw notFound('ITEM_NOT_FOUND', '물품을 찾을 수 없습니다.');
             if (liked) db.prepare('INSERT OR IGNORE INTO item_likes (user_id, item_id) VALUES (?, ?)').run(userId, id);
             else db.prepare('DELETE FROM item_likes WHERE user_id = ? AND item_id = ?').run(userId, id);
             const { count } = db.prepare('SELECT COUNT(*) AS count FROM item_likes WHERE item_id = ?').get(id);
-            return { itemId: id, liked: !!liked, likeCount: count };
+            return { itemId: id, liked: !!liked, likeCount: count, likerNames: likerNames(id, userId) };
         },
 
         create(input, imageFile = null) {

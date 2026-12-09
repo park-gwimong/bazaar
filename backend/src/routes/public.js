@@ -17,6 +17,10 @@ module.exports = ({ models, broadcaster }) => {
         res.json(models.items.listPage(cursor, req.query.limit, req.session?.userId || null));
     });
 
+    router.get('/items/:id/likers', (req, res) => {
+        res.json(models.items.listLikers(Number(req.params.id), req.session?.userId || null));
+    });
+
     router.get('/ranking', (req, res) => {
         res.json({
             buyers: models.settlement.buyerRanking(),
