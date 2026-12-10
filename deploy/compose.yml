@@ -21,6 +21,8 @@ services:
   proxy:
     image: caddy:2.11.9-alpine
     container_name: bazaar-proxy
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
     ports:
       - "80:80"
       - "443:443"
