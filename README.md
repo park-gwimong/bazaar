@@ -10,6 +10,18 @@ React 프론트엔드와 Node.js 서버를 하나의 앱 이미지로 실행하�
 
 서비스 이름은 **Bazaar**, 패키지·도메인·API 등 기술 식별자는 `bazaar`로 표기합니다. ‘바자회’는 행사 자체를 설명할 때 사용합니다.
 
+## 화면
+
+| 홈 (행사 시작 전) | 운영 화면 (경매 진행) |
+| --- | --- |
+| ![행사 시작 전 홈 화면: 시작까지 남은 시간과 참여자·기부자 등록 버튼](docs/screenshots/home.png) | ![운영 화면: 경매 중인 물품의 현재 최고가와 남은 시간, 대기 중인 물품 목록](docs/screenshots/admin.png) |
+
+| 기부 물품과 좋아요 | 실시간 경매 |
+| --- | --- |
+| <img src="docs/screenshots/items-mobile.png" width="300" alt="모바일 기부 물품 화면: 물품 카드와 좋아요한 사람 표시"> | <img src="docs/screenshots/auction-mobile.png" width="300" alt="모바일 경매 화면: 현재 최고가, 남은 시간, 입찰 금액 입력"> |
+
+화면의 행사명·이름·물품은 모두 가상의 예시입니다.
+
 ## 한눈에 보기
 
 - **설치가 간단합니다.** Docker 이미지 하나와 SQLite 파일 하나로 실행합니다.
@@ -183,6 +195,7 @@ name,category,donator,start_price,description
 │           ├── auction/      # 입찰, 낙찰/입금 안내, 본인 물품, 프로필, 랭킹
 │           ├── learning/     # 사용자 가이드·샘플 체험 공통 화면
 │           └── admin/        # 기부자, 물품·경매, 참가자·정산, 운영 설정
+├── docs/screenshots/         # README용 화면 캡처
 ├── deploy/                   # 운영 Compose, Caddyfile, 환경 예시, 배포·백업 안내
 ├── .github/                  # CI·배포·릴리스 워크플로, 이슈·PR 양식, Dependabot
 ├── Dockerfile                # 멀티 스테이지 빌드 (프론트 빌드 → 단일 런타임 이미지)
