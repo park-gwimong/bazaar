@@ -1,5 +1,8 @@
 # Bazaar — 자선 바자회 실시간 경매
 
+[![CI](https://github.com/park-gwimong/bazaar/actions/workflows/ci.yml/badge.svg)](https://github.com/park-gwimong/bazaar/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Bazaar**는 사내·동호회 자선 바자회를 위한 **모바일 친화 실시간 경매 앱**입니다.
 참가자는 휴대폰으로 접속해 입찰하고, 운영자는 관리자 화면에서 물품을 한 개씩 경매에 올립니다.
 React 프론트엔드와 Node.js 서버를 하나의 앱 이미지로 실행하며, SQLite를 사용해 별도 데이터베이스 서버가 필요 없습니다.
@@ -64,6 +67,13 @@ docker compose up --build -d
 PowerShell에서도 같은 명령을 사용할 수 있으며, `.env` 복사는 `Copy-Item .env.example .env`로 실행할 수 있습니다.
 
 > `ADMIN_PASSWORD`가 비어 있거나 `admin1234` 같은 알려진 기본값이면 서버가 시작을 거부합니다.
+
+릴리스된 이미지를 바로 실행할 수도 있습니다. 태그 목록은 [Releases](https://github.com/park-gwimong/bazaar/releases)에서 확인합니다.
+
+```bash
+docker run -d --name bazaar -p 3000:3000 -v bazaar_data:/data \
+  -e ADMIN_PASSWORD='추측하기-어려운-비밀번호' ghcr.io/park-gwimong/bazaar:latest
+```
 
 ### 환경 변수
 
@@ -174,13 +184,16 @@ name,category,donator,start_price,description
 │           ├── learning/     # 사용자 가이드·샘플 체험 공통 화면
 │           └── admin/        # 기부자, 물품·경매, 참가자·정산, 운영 설정
 ├── deploy/                   # 운영 Compose, Caddyfile, 환경 예시, 배포·백업 안내
-├── .github/workflows/        # CI, 운영 배포
+├── .github/                  # CI·배포·릴리스 워크플로, 이슈·PR 양식, Dependabot
 ├── Dockerfile                # 멀티 스테이지 빌드 (프론트 빌드 → 단일 런타임 이미지)
 ├── docker-compose.yml
 ├── DESIGN.md                 # 시각 기준과 공통 컴포넌트
 ├── UX-CONTRACT.md            # 권한, 화면 흐름, 입력·오류·복구 동작
 ├── premium-ui.json           # UI 점검 도구 설정 (UX-CONTRACT.md와 검사 명령 연결)
-├── CONTRIBUTING.md
+├── CONTRIBUTING.md           # 기여 안내
+├── CODE_OF_CONDUCT.md        # 행동 강령
+├── SECURITY.md               # 취약점 제보 방법
+├── CHANGELOG.md              # 변경 이력
 └── LICENSE
 ```
 
@@ -229,7 +242,10 @@ Windows PowerShell 실행 정책으로 `npm`이 차단되면 `npm.cmd`를 사용
 검증:
 
 ```bash
+npm --prefix backend run lint
 npm --prefix backend test
+npm --prefix frontend run lint
+npm --prefix frontend test
 npm --prefix frontend run build
 docker build -t bazaar:check .
 ```
@@ -241,7 +257,7 @@ docker run --rm -v "${PWD}/backend:/app" -v /app/node_modules -w /app node:22-al
 ```
 
 `node_modules`를 별도 컨테이너 볼륨으로 분리해 Windows와 Linux의 SQLite 네이티브 모듈이 섞이지 않게 합니다.
-GitHub Actions도 같은 검사(백엔드 테스트, 프론트엔드 빌드, Docker 이미지 빌드)를 실행합니다.
+GitHub Actions도 같은 검사(린트, 백엔드·프론트엔드 테스트, 프론트엔드 빌드, Docker 이미지 빌드)를 실행합니다.
 
 ## 이전 버전에서 올리기
 
@@ -272,7 +288,7 @@ docker compose down -v
 
 ## 기여
 
-[CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.
+버그 제보, 기능 제안, Pull Request를 환영합니다. [CONTRIBUTING.md](CONTRIBUTING.md)와 [행동 강령](CODE_OF_CONDUCT.md)을 참고하세요. 보안 문제는 [SECURITY.md](SECURITY.md)의 방법으로 제보해 주세요. 버전별 변경은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 
 ## 라이선스
 
