@@ -1,0 +1,21 @@
+name: 기능 제안
+description: 있으면 좋을 기능이나 개선점을 알려 주세요
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 어떤 상황에서 필요한가요?
+      description: 행사를 준비하거나 진행하면서 겪은 불편을 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안하는 동작
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 지금 쓰고 있는 우회 방법
