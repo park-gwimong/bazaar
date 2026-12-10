@@ -4,6 +4,8 @@ name: Deploy
 # After CI passes on master (or when started by hand), it builds the image on the server,
 # backs up the database, switches APP_IMAGE in /opt/bazaar/.env and restarts with compose.
 # A failed health check restores the previous image.
+# The public host name comes from the repository variable DEPLOY_DOMAIN
+# (Settings → Secrets and variables → Actions → Variables). Forks without it skip the job.
 on:
   workflow_run:
     workflows: [CI]
@@ -17,16 +19,16 @@ concurrency:
 
 env:
   DEPLOY_DIR: /opt/bazaar
-  DOMAIN: bazaar.pabloair.com
+  DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
 
 jobs:
   deploy:
     name: Deploy to production
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: vars.DEPLOY_DOMAIN != '' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: [self-hosted, Linux]
     environment:
       name: production
-      url: https://bazaar.pabloair.com
+      url: https://${{ vars.DEPLOY_DOMAIN }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7

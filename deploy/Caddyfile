@@ -1,8 +1,5 @@
-{
-	default_sni 110.165.16.96
-}
-
-bazaar.pabloair.com {
+# DOMAIN comes from deploy/.env through compose.yml.
+{$DOMAIN} {
 	tls {
 		issuer acme {
 			dir https://acme-v02.api.letsencrypt.org/directory
@@ -12,12 +9,21 @@ bazaar.pabloair.com {
 	reverse_proxy app:3000
 }
 
-110.165.16.96 {
-	tls {
-		issuer acme {
-			dir https://acme-v02.api.letsencrypt.org/directory
-			profile shortlived
-		}
-	}
-	redir https://bazaar.pabloair.com{uri} 308
-}
+# Optional: redirect visitors who still use the server's public IP address.
+# Replace 203.0.113.10 with the address, uncomment both blocks and move the
+# global options block to the top of this file. The IP certificate lasts about
+# six days, so ports 80/443 must stay reachable for renewal.
+#
+# {
+# 	default_sni 203.0.113.10
+# }
+#
+# 203.0.113.10 {
+# 	tls {
+# 		issuer acme {
+# 			dir https://acme-v02.api.letsencrypt.org/directory
+# 			profile shortlived
+# 		}
+# 	}
+# 	redir https://{$DOMAIN}{uri} 308
+# }

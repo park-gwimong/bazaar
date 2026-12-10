@@ -7,30 +7,13 @@ React 프론트엔드와 Node.js 서버를 하나의 앱 이미지로 실행하�
 
 서비스 이름은 **Bazaar**, 패키지·도메인·API 등 기술 식별자는 `bazaar`로 표기합니다. ‘바자회’는 행사 자체를 설명할 때 사용합니다.
 
-## 접속 주소
+## 한눈에 보기
 
-| 화면 | 주소 | 이용 조건 |
-| --- | --- | --- |
-| Bazaar 홈 | [bazaar.pabloair.com](https://bazaar.pabloair.com) | 안내·전체 물품은 공개, 등록 후 입찰 가능 |
-| 사용자 가이드 | [단계별 이용 안내](https://bazaar.pabloair.com/guide) | 로그인 없이 열람·공유 가능 |
-| 샘플 체험 | [가상 데이터로 연습하기](https://bazaar.pabloair.com/demo/) | 로그인 없이 체험, 실제 행사와 분리 |
-| 관리자 | [운영 화면](https://bazaar.pabloair.com/admin) | 관리자 비밀번호 필요 |
-
-기존 IP 주소 `110.165.16.96`로 접속해도 경로를 유지한 채 운영 도메인으로 이동합니다.
-
-## 제2회 송년 바자회
-
-| 항목 | 안내 |
-| --- | --- |
-| 행사 일시 | 2026년 12월 21일(월), 시작 시간은 추후 공지 |
-| 물품 등록 마감 | 2026년 12월 16일(수) 오후 5시, 한국 시간 |
-| 물품 전달 장소 | 군집관제팀 창가 |
-| 물품 기부 | 홈에서 기부자로 등록 → 기부 방식 선택 → 기부 물품 → 내 기부 물품 → 물품 등록 |
-| 경매 참여 | 참여자로 미리 등록 → 행사 시작 후 홈 또는 경매에서 입찰 |
-
-기부자도 같은 계정으로 경매에 참여하므로 참여자로 다시 등록할 필요가 없습니다.
-위 등록 마감은 행사 운영 일정이며, 현재 앱에는 해당 시각에 등록을 자동 차단하는 기능이 없습니다.
-시작 시간이 확정되면 운영진이 **운영 설정**의 시작 예정 일시를 함께 갱신합니다. 실제 행사 시작은 **바자회 시작** 버튼으로 진행합니다.
+- **설치가 간단합니다.** Docker 이미지 하나와 SQLite 파일 하나로 실행합니다.
+- **참가자는 앱 설치 없이** 휴대폰 브라우저에서 이름과 4자리 PIN으로 참여합니다.
+- **실시간입니다.** 입찰, 순위, 타이머, 누적 기부금이 모든 화면에 바로 반영됩니다.
+- **행사 전 과정을 다룹니다.** 기부자·물품 등록 → 경매 진행 → 낙찰 내역과 입금 확인·정산표까지 이어집니다.
+- **로그인 없이 써 볼 수 있습니다.** 실행 후 `/demo/`에서 가상 데이터로 등록·입찰·정산 흐름을 체험합니다.
 
 ## 주요 기능
 
@@ -94,23 +77,19 @@ PowerShell에서도 같은 명령을 사용할 수 있으며, `.env` 복사는 `
 
 데이터(SQLite DB, 물품 사진)는 `bazaar_data` 볼륨의 `/data`에 저장됩니다.
 
-원격 서버 배포와 운영 명령은 [deploy/README.md](deploy/README.md)를 참고하세요.
-
-운영 서버의 실행 위치는 `/opt/bazaar`이며, 현재 배포 이미지는 `bazaar-app:20261201-2`입니다.
-앱의 3000 포트는 내부 네트워크에서만 사용하고, Caddy가 외부 80/443 포트와 실시간 연결을 처리합니다.
-서버 재시작 후 자동 실행하며 DB·사진·인증서는 영구 볼륨에 보관합니다. 관리자 비밀번호, 세션 키, 실제 데이터와 사진은 Git에 포함하지 않습니다.
+HTTPS를 붙여 서버에 배포하는 방법과 운영 명령은 [deploy/README.md](deploy/README.md)를 참고하세요.
 
 ## 사용자 가이드와 샘플 체험
 
-- [사용자 가이드](https://bazaar.pabloair.com/guide): 등록·로그인, 기부자별 기부 방식, 물품 등록, 입찰, 낙찰·입금 확인과 FAQ. 로그인 없이 공유할 수 있습니다.
-- [샘플 체험](https://bazaar.pabloair.com/demo/): 가상 기부 방식 선택, 물품·사진 등록, 2분 경매 입찰, 마감 결과, 입금 확인 전후를 연습합니다.
+- **사용자 가이드** (`/guide`): 등록·로그인, 기부자별 기부 방식, 물품 등록, 입찰, 낙찰·입금 확인과 FAQ. 로그인 없이 공유할 수 있습니다.
+- **샘플 체험** (`/demo/`): 가상 기부 방식 선택, 물품·사진 등록, 2분 경매 입찰, 마감 결과, 입금 확인 전후를 연습합니다.
 
-| 체험 단계 | 바로가기 |
+| 체험 단계 | 경로 |
 | --- | --- |
-| 기부 방식 선택 | [/demo/#donor](https://bazaar.pabloair.com/demo/#donor) |
-| 샘플 물품·등록 | [/demo/#items](https://bazaar.pabloair.com/demo/#items) |
-| 입찰과 마감 결과 | [/demo/#auction](https://bazaar.pabloair.com/demo/#auction) |
-| 낙찰 내역·입금 확인 전후 | [/demo/#history](https://bazaar.pabloair.com/demo/#history) |
+| 기부 방식 선택 | `/demo/#donor` |
+| 샘플 물품·등록 | `/demo/#items` |
+| 입찰과 마감 결과 | `/demo/#auction` |
+| 낙찰 내역·입금 확인 전후 | `/demo/#history` |
 
 샘플은 실제 API·실시간 연결·DB를 사용하지 않고 브라우저 메모리 안에서만 작동합니다. 실제 계정 등록이나 입찰·송금이 발생하지 않으며, 페이지를 떠나거나 새로고침하면 초기화됩니다. 물품 카드·등록 필드·입찰 폼·낙찰 내역은 실제 화면의 공유 컴포넌트를 사용합니다.
 체험 단계 사이에서는 입력과 결과를 유지하며, **체험 처음부터**로 초기화할 수 있습니다. 샘플 계좌는 송금할 수 없는 예시이고 복사 버튼을 제공하지 않습니다.
@@ -195,12 +174,12 @@ name,category,donator,start_price,description
 │           ├── learning/     # 사용자 가이드·샘플 체험 공통 화면
 │           └── admin/        # 기부자, 물품·경매, 참가자·정산, 운영 설정
 ├── deploy/                   # 운영 Compose, Caddyfile, 환경 예시, 배포·백업 안내
-├── .github/workflows/ci.yml  # 테스트·빌드 CI
+├── .github/workflows/        # CI, 운영 배포
 ├── Dockerfile                # 멀티 스테이지 빌드 (프론트 빌드 → 단일 런타임 이미지)
 ├── docker-compose.yml
 ├── DESIGN.md                 # 시각 기준과 공통 컴포넌트
 ├── UX-CONTRACT.md            # 권한, 화면 흐름, 입력·오류·복구 동작
-├── premium-ui.json           # UI 소유권 및 검사 명령
+├── premium-ui.json           # UI 점검 도구 설정 (UX-CONTRACT.md와 검사 명령 연결)
 ├── CONTRIBUTING.md
 └── LICENSE
 ```
@@ -219,8 +198,8 @@ name,category,donator,start_price,description
 
 | 구분 | 엔드포인트 |
 | --- | --- |
-| 공개 | `GET /api/public/state` · `GET /api/public/items` · `GET /api/public/ranking` · `POST /api/public/register` · `POST /api/public/login` · `POST /api/public/enter` (기존 클라이언트 호환) · `POST /api/public/logout` |
-| 본인 계정 | `GET/POST/PUT /api/user/donor` · `GET/POST /api/user/items` (연결된 기부자만) · `POST /api/user/bids` · `GET /api/user/history` · `PUT /api/user/name` |
+| 공개 | `GET /api/public/state` · `GET /api/public/items` · `GET /api/public/items/:id/likers` · `GET /api/public/ranking` · `POST /api/public/register` · `POST /api/public/login` · `POST /api/public/enter` (기존 클라이언트 호환) · `POST /api/public/logout` |
+| 본인 계정 | `GET/POST/PUT /api/user/donor` · `GET/POST /api/user/items` · `PUT/DELETE /api/user/items/:id` (연결된 기부자만) · `GET /api/user/items/liked` · `PUT/DELETE /api/user/items/:id/like` · `POST /api/user/bids` · `GET /api/user/history` · `PUT /api/user/name` |
 | 관리자 | `POST /api/admin/login` · `PUT /api/admin/bazaar/status` · `PUT /api/admin/settings` · `/api/admin/donors…` · `/api/admin/items…` · `/api/admin/auction/{standby,start,close,extend}` · `/api/admin/users…` · `PUT /api/admin/settlement/:auctionId/paid` · `GET /api/admin/export/settlement.csv` |
 
 WebSocket 이벤트(서버 → 클라이언트): `auction:snapshot`, `settings:update`, `settlement:update` (개인정보 없이 정산 내역 재조회 안내), `items:update` (공개·본인·관리자 물품 목록 재조회 안내)
@@ -262,13 +241,12 @@ docker run --rm -v "${PWD}/backend:/app" -v /app/node_modules -w /app node:22-al
 ```
 
 `node_modules`를 별도 컨테이너 볼륨으로 분리해 Windows와 Linux의 SQLite 네이티브 모듈이 섞이지 않게 합니다.
-GitHub Actions도 백엔드 테스트, 프론트엔드 빌드, Docker 이미지 빌드를 실행합니다.
-최근 확인한 범위는 백엔드 테스트 42개, Chromium·WebKit의 모바일/데스크톱 체험 흐름, 실제 경매·정산 회귀, HTTPS·실시간 연결, 샘플의 운영 API 미접근입니다. 실제 휴대폰 검증과 브라우저 에뮬레이션은 구분합니다.
+GitHub Actions도 같은 검사(백엔드 테스트, 프론트엔드 빌드, Docker 이미지 빌드)를 실행합니다.
 
 ## 이전 버전에서 올리기
 
 - 먼저 DB와 물품 사진을 백업합니다. 방법은 [배포·백업 안내](deploy/README.md#데이터-백업)를 참고하세요.
-- 기존 `bazaar_data` 볼륨은 그대로 사용할 수 있습니다. 서버가 시작하면서 스키마를 자동으로 올립니다. 현재 스키마 버전은 5입니다.
+- 기존 `bazaar_data` 볼륨은 그대로 사용할 수 있습니다. 서버가 시작하면서 스키마를 자동으로 올립니다. 스키마 버전은 `backend/src/db/migrations.js`의 마이그레이션 개수와 같습니다.
 - 기존 물품의 기부자 이름과 낙찰·입금 확인 기록을 보존합니다. 이름만 있는 기부자는 **기부자 → 수정**에서 방식을 선택하세요. 기부처 기부의 입금 정보는 **운영 설정 → 바자회 지정 기부처**를 사용하며 이전 개별 기부처 입력값은 사용하지 않습니다. 자체 기부자의 계좌는 유지됩니다.
 - 소스 위치가 `src/backend`, `src/frontend`에서 `backend`, `frontend`로 바뀌었습니다.
 - 이제 `.env`에 `ADMIN_PASSWORD`가 반드시 있어야 합니다.
