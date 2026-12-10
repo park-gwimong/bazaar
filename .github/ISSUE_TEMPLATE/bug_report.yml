@@ -1,0 +1,51 @@
+name: 버그 제보
+description: 기대와 다르게 동작하는 부분을 알려 주세요
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 보안 문제는 이슈 대신 Security 탭의 **Report a vulnerability**로 제보해 주세요.
+  - type: textarea
+    id: what
+    attributes:
+      label: 무엇이 문제인가요?
+      description: 기대한 동작과 실제 동작을 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 순서
+      placeholder: |
+        1. 관리자 화면에서 …
+        2. 참가자 화면에서 …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 어느 화면인가요?
+      options:
+        - 참가자 (홈·물품·경매·낙찰 내역)
+        - 관리자
+        - 사용자 가이드·샘플 체험
+        - 설치·배포
+        - 잘 모르겠음
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 버전
+      description: 릴리스 태그 또는 커밋
+      placeholder: v3.1.0
+  - type: input
+    id: environment
+    attributes:
+      label: 기기와 브라우저
+      placeholder: iPhone 15 / Safari 18
+  - type: textarea
+    id: logs
+    attributes:
+      label: 화면 캡처나 로그
+      description: "`docker compose logs app` 출력이 있으면 도움이 됩니다. 비밀번호와 계좌 정보는 지워 주세요."
