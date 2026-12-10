@@ -53,7 +53,7 @@ function AddItemForm({ onChanged, donors }) {
         }
     };
 
-    const templateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(`﻿${ITEM_CSV_TEMPLATE}`)}`;
+    const templateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${ITEM_CSV_TEMPLATE}`)}`;
 
     return (
         <div className="panel p-5 md:p-6">

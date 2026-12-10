@@ -4,7 +4,7 @@ export function parseCsv(text) {
     let row = [];
     let cell = '';
     let quoted = false;
-    const source = text.replace(/^﻿/, '');
+    const source = text.replace(/^\uFEFF/, '');
 
     for (let i = 0; i < source.length; i++) {
         const char = source[i];
