@@ -3,6 +3,8 @@
 [![CI](https://github.com/park-gwimong/bazaar/actions/workflows/ci.yml/badge.svg)](https://github.com/park-gwimong/bazaar/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+**한국어** · [English](README.en.md)
+
 **Bazaar**는 사내·동호회 자선 바자회를 위한 **모바일 친화 실시간 경매 앱**입니다.
 참가자는 휴대폰으로 접속해 입찰하고, 운영자는 관리자 화면에서 물품을 한 개씩 경매에 올립니다.
 React 프론트엔드와 Node.js 서버를 하나의 앱 이미지로 실행하며, SQLite를 사용해 별도 데이터베이스 서버가 필요 없습니다.
@@ -203,6 +205,7 @@ name,category,donator,start_price,description
 ├── DESIGN.md                 # 시각 기준과 공통 컴포넌트
 ├── UX-CONTRACT.md            # 권한, 화면 흐름, 입력·오류·복구 동작
 ├── premium-ui.json           # UI 점검 도구 설정 (UX-CONTRACT.md와 검사 명령 연결)
+├── README.en.md              # 영문 소개
 ├── CONTRIBUTING.md           # 기여 안내
 ├── CODE_OF_CONDUCT.md        # 행동 강령
 ├── SECURITY.md               # 취약점 제보 방법
