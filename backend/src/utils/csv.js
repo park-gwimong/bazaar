@@ -9,7 +9,7 @@ function escapeCell(value) {
 /** Builds a CSV string with a UTF-8 BOM so Excel opens Korean text correctly. */
 function toCsv(headers, rows) {
     const lines = [headers, ...rows].map((row) => row.map(escapeCell).join(','));
-    return `﻿${lines.join('\r\n')}\r\n`;
+    return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
 module.exports = { toCsv };
