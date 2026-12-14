@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import MainHeader from '../components/common/MainHeader';
 import ProfileModal from '../components/auction/ProfileModal';
 import RankingModal from '../components/auction/RankingModal';
-import EnterForm from '../components/landing/EnterForm';
+import EnterForm, { AccountModal } from '../components/landing/EnterForm';
 import ScrollToTopButton from '../components/landing/ScrollToTopButton';
 import Icon from '../components/common/Icon';
 import LandingPage from './LandingPage';
@@ -39,11 +39,12 @@ export default function ParticipantPage({ path, state, lastEvent, refresh, setUs
     else content = <main id="main" className="page-container empty-state"><h1 className="section-title">페이지를 찾을 수 없어요</h1><a className="btn btn-primary" href="/">홈으로 이동</a></main>;
     return <div className="participant-shell min-h-[100dvh] flex flex-col">
         <a href="#main" className="skip-link">본문으로 바로가기</a>
-        <MainHeader path={path} user={user} totalDonation={state.totalDonation} bazaarStatus={state.bazaarStatus} onProfile={onProfile} onRanking={() => setModal('ranking')} />
+        <MainHeader path={path} user={user} totalDonation={state.totalDonation} bazaarStatus={state.bazaarStatus} onProfile={onProfile} onRanking={() => setModal('ranking')} onEnter={() => setModal('enter')} />
         <div className="flex-1">{content}</div>
         <footer className="border-t"><div className="page-container py-6 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500"><span className="font-semibold break-words">{state.eventTitle}</span><div className="flex flex-wrap"><a className="nav-link" href="/guide">사용자 가이드</a><a className="nav-link" href="/demo">샘플 체험</a><a className="nav-link" href="/admin">운영자</a></div></div></footer>
         <ScrollToTopButton />
         {modal === 'profile' && user && <ProfileModal user={user} onRenamed={setUser} onLoggedOut={() => { setModal(null); setUser(null); }} onClose={() => setModal(null)} />}
         {modal === 'ranking' && user && <RankingModal user={user} onClose={() => setModal(null)} />}
+        {modal === 'enter' && !user && <AccountModal ended={state.bazaarStatus === 'ENDED'} designatedBeneficiaryName={state.designatedBeneficiaryName} onEntered={setUser} onClose={() => setModal(null)} />}
     </div>;
 }

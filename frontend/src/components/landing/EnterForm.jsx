@@ -7,21 +7,24 @@ import { Modal } from '../common/Modal';
 import Icon from '../common/Icon';
 import { useToast } from '../common/Toast';
 
-function AccountForm({ registrationType, designatedBeneficiaryName, onEntered, onClose }) {
+/** Login or registration in one dialog, so people can switch without closing it. */
+export function AccountModal({ initialMode = 'LOGIN', ended = false, designatedBeneficiaryName, onEntered, onClose }) {
+    const [mode, setMode] = useState(initialMode);
     const [name, setName] = useState('');
     const [pin, setPin] = useState('');
     const [confirmation, setConfirmation] = useState('');
     const [donor, setDonor] = useState(EMPTY_DONOR);
     const [saving, setSaving] = useState(false);
     const toast = useToast();
-    const registering = registrationType !== 'LOGIN';
-    const donating = registrationType === 'DONOR';
+    const registering = mode !== 'LOGIN';
+    const donating = mode === 'DONOR';
     const title = registering ? donating ? '기부자 등록' : '참여자 등록' : '로그인';
+    const switchTo = (next) => { setMode(next); setConfirmation(''); };
     const submit = async () => {
         setSaving(true);
         try {
             const { user } = registering
-                ? await api.register({ ...(donating ? toPayload(donor) : {}), name, pin, registrationType })
+                ? await api.register({ ...(donating ? toPayload(donor) : {}), name, pin, registrationType: mode })
                 : await api.login(name, pin);
             onEntered(user);
             onClose();
@@ -48,6 +51,9 @@ function AccountForm({ registrationType, designatedBeneficiaryName, onEntered, o
             {donating && <p className="field-help">계좌 정보는 운영진과 해당 물품 낙찰자에게만 안내해요. 등록 후 기부 물품 → 내 기부 물품에서 물품을 직접 등록할 수 있어요.</p>}
             <button className="btn btn-primary btn-lg w-full">{registering ? '등록 완료하기' : '로그인하기'}</button>
         </Form>
+        {registering
+            ? <p className="entry-switch">이미 등록했나요?<button type="button" className="entry-switch-link" disabled={saving} onClick={() => switchTo('LOGIN')}>로그인하기</button></p>
+            : !ended && <p className="entry-switch">처음이신가요?<button type="button" className="entry-switch-link" disabled={saving} onClick={() => switchTo('PARTICIPANT')}>참여자 등록</button><span aria-hidden="true" className="text-gray-300">·</span><button type="button" className="entry-switch-link" disabled={saving} onClick={() => switchTo('DONOR')}>기부자 등록</button></p>}
     </Modal>;
 }
 
@@ -58,8 +64,9 @@ export default function EnterForm({ ended, designatedBeneficiaryName, onEntered 
             <button className="btn btn-primary btn-lg w-full" onClick={() => setMode('PARTICIPANT')}><Icon name="user" size={20} />참여자로 등록하기</button>
             <button className="btn btn-soft btn-lg w-full" onClick={() => setMode('DONOR')}><Icon name="gift" size={20} />기부자로 등록하기</button>
             <p className="text-sm text-gray-500 text-center">기부자도 같은 계정으로 경매에 참여할 수 있어요.</p>
+            <p className="entry-divider"><span>이미 등록했나요?</span></p>
         </>}
-        <button className={`btn w-full ${ended ? 'btn-primary btn-lg' : 'btn-ghost'}`} onClick={() => setMode('LOGIN')}>{ended ? '등록한 계정으로 로그인' : '이미 등록했어요 · 로그인'}</button>
-        {mode && <AccountForm registrationType={mode} designatedBeneficiaryName={designatedBeneficiaryName} onEntered={onEntered} onClose={() => setMode(null)} />}
+        <button className={`btn btn-lg w-full ${ended ? 'btn-primary' : 'btn-outline'}`} onClick={() => setMode('LOGIN')}>{ended ? '등록한 계정으로 로그인' : '로그인하기'}<Icon name="arrow-right" size={19} /></button>
+        {mode && <AccountModal key={mode} initialMode={mode} ended={ended} designatedBeneficiaryName={designatedBeneficiaryName} onEntered={onEntered} onClose={() => setMode(null)} />}
     </div>;
 }
