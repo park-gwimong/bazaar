@@ -1,6 +1,6 @@
 {
   "name": "bazaar-backend",
-  "version": "3.1.2",
+  "version": "3.1.3",
   "private": true,
   "description": "Bazaar live auction server",
   "main": "src/server.js",
