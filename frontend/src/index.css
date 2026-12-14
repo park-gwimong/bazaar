@@ -153,6 +153,13 @@
   .btn-ghost { color: var(--text-muted); }
   .btn-ghost:hover:not(:disabled) { background: var(--surface-muted); color: var(--text-strong); }
   .btn-lg { @apply text-base; min-height: 54px; }
+  .btn-outline { background: var(--surface); border-color: var(--line-strong); color: var(--text-strong); }
+  .btn-outline:hover:not(:disabled) { background: var(--surface-subtle); border-color: rgb(var(--color-primary)); color: rgb(var(--color-primary)); }
+  .entry-divider { @apply flex items-center gap-3 text-sm font-medium; color: var(--text-muted); padding-top: 8px; }
+  .entry-divider::before, .entry-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .entry-switch { @apply flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm mt-5 pt-5; color: var(--text-muted); border-top: 1px solid var(--line); }
+  .entry-switch-link { @apply font-semibold rounded-md; color: rgb(var(--color-primary)); padding: 6px 4px; }
+  .entry-switch-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
   .icon-button { @apply inline-flex items-center justify-center shrink-0 rounded-xl; width: 44px; height: 44px; color: var(--text-muted); }
   .icon-button:hover { background: var(--surface-muted); color: var(--text-strong); }
   .field { @apply w-full min-w-0 px-4; min-height: 52px; background: var(--surface-muted); border: 1px solid transparent; border-radius: var(--radius-control); color: var(--text-strong); }
