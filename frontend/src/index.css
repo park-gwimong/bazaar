@@ -51,8 +51,9 @@
   *::-webkit-scrollbar-thumb:active { background: var(--scroll-active); }
   html { scroll-behavior: smooth; scrollbar-gutter: stable; scroll-padding-top: 148px; }
   body { margin: 0; background: var(--background); color: var(--text-strong); font-family: var(--font-sans); font-size: 16px; line-height: 1.6; letter-spacing: -.025em; -webkit-font-smoothing: antialiased; }
+  /* 한글이 글자 중간이 아니라 띄어쓰기 단위로 줄바꿈되게 하고, 띄어쓰기 없는 긴 문자열만 강제로 끊는다. */
+  body { word-break: keep-all; overflow-wrap: break-word; }
   h1, h2, h3, p { overflow-wrap: anywhere; }
-  h1, h2, h3 { word-break: keep-all; }
   button, input, textarea, select { font: inherit; }
   button, a, summary, label[for] { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled), a, summary { cursor: pointer; }
