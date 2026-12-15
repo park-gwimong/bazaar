@@ -24,6 +24,10 @@ const paths = {
     arrowUp: <path d="M12 20V4m-6 6 6-6 6 6" />,
     'arrow-right': <path d="M4 12h16m-6-6 6 6-6 6" />,
     chevronDown: <path d="m6 9 6 6 6-6" />,
+    expand: <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />,
+    chevronLeft: <path d="m15 6-6 6 6 6" />,
+    chevronRight: <path d="m9 6 6 6-6 6" />,
+    'arrow-left': <path d="M20 12H4m6-6-6 6 6 6" />,
     image: <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8" cy="8" r="1.5" /><path d="m3 16 5-5 4 4 4-5 5 6" /></>,
 };
 

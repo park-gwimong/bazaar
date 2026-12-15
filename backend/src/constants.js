@@ -15,4 +15,5 @@ module.exports = {
     NAME_MAX_LENGTH: 20,
     PIN_PATTERN: /^\d{4}$/,
     MAX_IMAGE_BYTES: 2 * 1024 * 1024,
+    MAX_ITEM_IMAGES: 5,
 };

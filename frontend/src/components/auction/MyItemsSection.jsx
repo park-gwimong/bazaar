@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { socket } from '../../lib/socket';
-import { resizeImage } from '../../lib/image';
 import ItemCard from '../landing/ItemCard';
 import useItemPages from '../../hooks/useItemPages';
 import Form from '../common/Form';
 import ItemFields from '../common/ItemFields';
-import ItemPhotoField from '../common/ItemPhotoField';
+import ItemPhotosField, { photosFromUrls, photoValues, samePhotos } from '../common/ItemPhotosField';
 import { ConfirmModal } from '../common/Modal';
 import Icon from '../common/Icon';
 import { useToast } from '../common/Toast';
@@ -22,32 +21,22 @@ const toForm = (item) => ({
 function MyItemForm({ donor, item, onSaved, onCancel, onBusyChange, onDirtyChange }) {
     const initial = useRef(toForm(item)).current;
     const [form, setForm] = useState(initial);
-    const [photo, setPhoto] = useState(null);
-    const [photoName, setPhotoName] = useState('');
-    const [photoRemoved, setPhotoRemoved] = useState(false);
-    const [photoError, setPhotoError] = useState('');
+    const [photos, setPhotos] = useState(() => photosFromUrls(item?.images));
     const [preparingPhoto, setPreparingPhoto] = useState(false);
-    const shownPhoto = photo || (!photoRemoved && item?.imageUrl) || null;
+    const photosChanged = !samePhotos(photos, item?.images);
     useEffect(() => {
-        onDirtyChange(Object.keys(initial).some((key) => String(form[key]) !== initial[key]) || !!photo || photoRemoved);
-    }, [form, photo, photoRemoved, initial, onDirtyChange]);
-    const selectPhoto = async (file) => {
-        setPhotoError('');
-        setPreparingPhoto(true);
-        onBusyChange(true);
-        try {
-            setPhoto(await resizeImage(file));
-            setPhotoName(file.name);
-            setPhotoRemoved(false);
-        } catch {
-            setPhotoError('사진을 읽지 못했어요. JPG, PNG, WEBP 파일을 다시 선택해주세요.');
-        } finally { setPreparingPhoto(false); onBusyChange(false); }
+        onDirtyChange(Object.keys(initial).some((key) => String(form[key]) !== initial[key]) || photosChanged);
+    }, [form, photosChanged, initial, onDirtyChange]);
+    const photoBusy = (busy) => {
+        setPreparingPhoto(busy);
+        onBusyChange(busy);
     };
     const save = async () => {
         onBusyChange(true);
         try {
-            const payload = { ...form, startPrice: Number(form.startPrice), ...(photo ? { dataUrl: photo } : {}) };
-            if (item) await api.updateMyItem(item.id, { ...payload, ...(!photo && photoRemoved ? { removeImage: true } : {}) });
+            // Unchanged photos are not sent, so the server keeps them as they are.
+            const payload = { ...form, startPrice: Number(form.startPrice), ...(photosChanged ? { images: photoValues(photos) } : {}) };
+            if (item) await api.updateMyItem(item.id, payload);
             else await api.createMyItem(payload);
             onSaved();
         } finally { onBusyChange(false); }
@@ -55,7 +44,7 @@ function MyItemForm({ donor, item, onSaved, onCancel, onBusyChange, onDirtyChang
     return <Form noValidate onSubmit={save} disabled={preparingPhoto}>
         <p className="text-sm text-gray-500">{item ? '수정한 내용은 기부 물품 목록에 바로 반영돼요. 경매 순서에 오르면 더 이상 수정할 수 없어요.' : '등록한 물품은 기부 물품 목록에 공개돼요. 운영진이 경매 순서를 정해 진행해요.'}</p>
         <ItemFields form={form} onChange={setForm} donor={donor} autoFocus />
-        <ItemPhotoField imageUrl={shownPhoto} fileName={photo ? photoName : ''} pending={preparingPhoto} error={photoError} onSelect={selectPhoto} onRemove={() => { setPhoto(null); setPhotoName(''); setPhotoError(''); if (item?.imageUrl) setPhotoRemoved(true); }} removeLabel={photo ? '선택한 사진 빼기' : '사진 삭제'} />
+        <ItemPhotosField photos={photos} onChange={setPhotos} onBusyChange={photoBusy} />
         <div className="form-actions flex flex-wrap gap-2"><button className="btn btn-primary">{item ? '수정 완료' : '물품 등록 완료'}</button><button type="button" className="btn btn-secondary" onClick={onCancel}>취소</button></div>
     </Form>;
 }

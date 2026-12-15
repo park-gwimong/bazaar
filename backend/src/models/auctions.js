@@ -7,7 +7,7 @@ const {
     SNIPE_EXTEND_MS,
 } = require('../constants');
 const { badRequest, unauthorized, notFound, conflict } = require('../utils/errors');
-const { serializeItem } = require('./items');
+const { createItemSerializer } = require('./items');
 
 const won = (amount) => `${amount.toLocaleString('ko-KR')}원`;
 
@@ -24,6 +24,7 @@ const serializeAuction = (row) =>
 
 module.exports = (db, settings) => {
     const getAuctionRow = (id) => db.prepare('SELECT * FROM auctions WHERE id = ?').get(id);
+    const { serialize: serializeItem } = createItemSerializer(db);
     const getItemRow = (id) => db.prepare('SELECT * FROM items WHERE id = ?').get(id);
     const getRunningRow = () =>
         db.prepare("SELECT * FROM auctions WHERE status = 'RUNNING' ORDER BY id DESC LIMIT 1").get();

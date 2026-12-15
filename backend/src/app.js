@@ -34,9 +34,8 @@ function createApp({ config, db }) {
         next();
     });
 
-    // Item images arrive as base64 JSON and need a larger body limit than everything else.
-    app.use('/api/admin/items/:id/image', express.json({ limit: '4mb' }));
-    app.use('/api/user/items', express.json({ limit: '4mb' }));
+    // Item photos (up to MAX_ITEM_IMAGES of MAX_IMAGE_BYTES each) arrive as base64 JSON and need a larger body limit.
+    app.use(['/api/admin/items', '/api/user/items'], express.json({ limit: '16mb' }));
     app.use(express.json({ limit: '1mb' }));
 
     app.use(

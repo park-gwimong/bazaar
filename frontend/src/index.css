@@ -186,6 +186,7 @@
   .notice { @apply flex items-start gap-3 rounded-2xl p-4 text-sm leading-relaxed; background: var(--primary-soft); color: rgb(var(--color-primary)); }
   .notice-warning { background: var(--warning-soft); color: var(--color-warning); }
   .notice-error { background: var(--danger-soft); color: var(--color-danger); }
+  .notice-success { background: var(--success-soft); color: var(--color-success); }
   .avatar { @apply inline-flex items-center justify-center shrink-0 rounded-full font-semibold text-sm; width: 40px; height: 40px; background: var(--primary-soft); color: rgb(var(--color-primary)); }
   .skip-link { @apply fixed left-4 top-4 z-[100] px-4 py-3 rounded-xl bg-white text-primary font-bold; transform: translateY(-200%); }
   .skip-link:focus { transform: translateY(0); }
@@ -227,6 +228,63 @@ button.like-button:focus-visible { outline: 2px solid rgb(var(--color-primary));
 .item-card:nth-child(3n + 2) .item-placeholder { background: #edf5f0; color: #449779; }
 .item-card:nth-child(3n) .item-placeholder { background: #f0edfa; color: #8b77c4; }
 .item-placeholder svg { width: 72px; height: 72px; stroke-width: 1.4; }
+/* Photo picker: an ordered grid of thumbnails, the first one is the cover. */
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.photo-tile { position: relative; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+.photo-tile img { width: 100%; height: 100%; object-fit: cover; }
+.photo-tile.is-cover { border: 2px solid rgb(var(--color-primary)); }
+.photo-cover-badge { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; color: white; background: rgb(var(--color-primary)); }
+.photo-remove { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 999px; color: white; background: rgb(25 31 40 / .7); }
+.photo-remove::after, .photo-make-cover::after { content: ''; position: absolute; inset: -7px; }
+.photo-make-cover { position: absolute; left: 0; right: 0; bottom: 0; min-height: 32px; font-size: 13px; font-weight: 700; color: white; background: rgb(25 31 40 / .62); }
+.photo-remove:hover, .photo-make-cover:hover { background: rgb(25 31 40 / .85); }
+.photo-remove:focus-visible, .photo-make-cover:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+/* Item detail gallery: one photo at a time, swiped or moved with buttons and thumbnails. */
+.gallery-stage { position: relative; }
+.gallery-track { display: flex; aspect-ratio: 1 / 1; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: var(--radius-panel); background: var(--surface-muted); }
+.gallery-track::-webkit-scrollbar { display: none; }
+.gallery-track:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 3px; }
+.gallery-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; }
+.gallery-slide img { width: 100%; height: 100%; object-fit: contain; }
+.gallery-slide .item-placeholder { width: 100%; }
+.gallery-nav { position: absolute; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; color: var(--text-strong); background: rgb(255 255 255 / .92); box-shadow: 0 2px 10px rgb(0 0 0 / .12); }
+.gallery-nav:disabled { opacity: 0; pointer-events: none; }
+.gallery-nav:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 2px; }
+.gallery-prev { left: 12px; }
+.gallery-next { right: 12px; }
+.gallery-counter { position: absolute; right: 14px; bottom: 14px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: white; background: rgb(25 31 40 / .6); }
+.gallery-thumbs { display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; padding: 2px; }
+.gallery-thumb { flex: 0 0 64px; height: 64px; border-radius: 12px; overflow: hidden; border: 2px solid transparent; opacity: .65; background: var(--surface-muted); }
+.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-thumb:hover { opacity: 1; }
+.gallery-thumb[aria-current='true'] { border-color: rgb(var(--color-primary)); opacity: 1; }
+.gallery-thumb:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 2px; }
+/* The gallery photo opens the full-screen viewer. */
+.gallery-zoom { display: flex; width: 100%; height: 100%; cursor: zoom-in; }
+.gallery-expand { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; color: var(--text-strong); background: rgb(255 255 255 / .92); box-shadow: 0 2px 10px rgb(0 0 0 / .12); }
+.gallery-expand:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 2px; }
+/* Full-screen photo viewer: dark, edge to edge, one photo at a time. */
+.photo-viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: white; background: rgb(12 15 20 / .97); overflow: hidden; }
+.photo-viewer[open] { display: flex; flex-direction: column; }
+.photo-viewer::backdrop { background: rgb(12 15 20 / .97); }
+.photo-viewer-bar { display: flex; align-items: center; gap: 12px; flex-shrink: 0; padding: max(10px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 10px max(20px, env(safe-area-inset-left, 0px)); }
+.photo-viewer-title { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-viewer-counter { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .8); }
+.photo-viewer-close { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; color: white; }
+.photo-viewer-close:hover { background: rgb(255 255 255 / .12); }
+.photo-viewer-track { display: flex; flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+.photo-viewer-track::-webkit-scrollbar { display: none; }
+.photo-viewer-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; padding: 0 0 max(16px, env(safe-area-inset-bottom, 0px)); }
+.photo-viewer-slide img { width: 100%; height: 100%; object-fit: contain; }
+.photo-viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 999px; color: white; background: rgb(255 255 255 / .14); }
+.photo-viewer-nav:hover { background: rgb(255 255 255 / .24); }
+.photo-viewer-nav:disabled { opacity: 0; pointer-events: none; }
+.photo-viewer-prev { left: max(16px, env(safe-area-inset-left, 0px)); }
+.photo-viewer-next { right: max(16px, env(safe-area-inset-right, 0px)); }
+.photo-viewer button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.item-detail { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.item-title-link { color: inherit; }
+.item-title-link:hover { color: rgb(var(--color-primary)); }
 .how-to { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
 .dialog { position: fixed; inset: 0; margin: auto; padding: 0; width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - 48px); border: 0; border-radius: var(--radius-panel); color: var(--text-strong); background: var(--surface); overflow: hidden; box-shadow: 0 24px 80px rgb(25 31 40 / .18); }
 .dialog[open] { display: flex; flex-direction: column; }
@@ -302,6 +360,9 @@ button.like-button:focus-visible { outline: 2px solid rgb(var(--color-primary));
   .dialog-heading h2 { font-size: 20px; }
   .dialog-content { padding: 20px max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
   .dialog .btn { min-height: 48px; }
+}
+@media (max-width: 899px) {
+  .item-detail { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
 @media (max-width: 380px) {
   .hero-art { width: 112px; right: -12px; bottom: 0; }

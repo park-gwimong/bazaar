@@ -95,8 +95,10 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
         res.status(201).json({ count });
     });
 
+    // Photos change with the rest of the item; see the user route for the `images` format.
     router.put('/items/:id', (req, res) => {
-        const item = models.items.update(Number(req.params.id), req.body);
+        const { images, ...input } = req.body || {};
+        const { item } = imageStore.withImageList(images, (stored) => models.items.update(Number(req.params.id), input, stored));
         broadcaster.auction();
         broadcaster.settlement();
         broadcaster.items();
@@ -104,35 +106,10 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     });
 
     router.delete('/items/:id', (req, res) => {
-        const imageFile = models.items.remove(Number(req.params.id));
-        imageStore.remove(imageFile);
+        imageStore.removeAll(models.items.remove(Number(req.params.id)));
         broadcaster.auction();
         broadcaster.items();
         res.json({ success: true });
-    });
-
-    router.put('/items/:id/image', (req, res) => {
-        const id = Number(req.params.id);
-        const fileName = imageStore.save((req.body || {}).dataUrl);
-        let previous;
-        try {
-            previous = models.items.setImage(id, fileName);
-        } catch (err) {
-            imageStore.remove(fileName);
-            throw err;
-        }
-        imageStore.remove(previous);
-        broadcaster.auction();
-        broadcaster.items();
-        res.json({ item: models.items.get(id) });
-    });
-
-    router.delete('/items/:id/image', (req, res) => {
-        const id = Number(req.params.id);
-        imageStore.remove(models.items.setImage(id, null));
-        broadcaster.auction();
-        broadcaster.items();
-        res.json({ item: models.items.get(id) });
     });
 
     // --- Auction control ---

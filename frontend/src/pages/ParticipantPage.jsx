@@ -7,6 +7,7 @@ import ScrollToTopButton from '../components/landing/ScrollToTopButton';
 import Icon from '../components/common/Icon';
 import LandingPage from './LandingPage';
 import ItemsPage from './ItemsPage';
+import ItemDetailPage from './ItemDetailPage';
 import HistoryPage from './HistoryPage';
 import AuctionPage from './AuctionPage';
 
@@ -18,6 +19,7 @@ const loginCopy = {
 };
 
 const itemViews = { '/items': 'all', '/items/liked': 'liked', '/items/mine': 'mine' };
+const itemDetailPath = /^\/items\/(\d+)$/;
 
 export default function ParticipantPage({ path, state, lastEvent, refresh, setUser }) {
     const [modal, setModal] = useState(null);
@@ -33,6 +35,7 @@ export default function ParticipantPage({ path, state, lastEvent, refresh, setUs
         content = <main id="main" className="page-container py-10 sm:py-12"><h1 className="section-title">{title}</h1><p className="section-description">{description}</p><section className="panel p-6 sm:p-8 max-w-md mt-8" aria-labelledby="login-title"><Icon name="user" size={30} className="text-primary mb-4" /><h2 id="login-title" className="font-bold text-lg mb-2">먼저 로그인해주세요</h2><p className="text-sm text-gray-500 mb-6">{state.bazaarStatus === 'ENDED' ? '등록했던 이름과 PIN으로 로그인해주세요.' : '처음이라면 참여자 또는 기부자로 등록할 수 있어요.'}</p><EnterForm ended={state.bazaarStatus === 'ENDED'} designatedBeneficiaryName={state.designatedBeneficiaryName} onEntered={setUser} /></section></main>;
     } else if (homeShowsAuction) content = <AuctionPage state={state} lastEvent={lastEvent} refresh={refresh} />;
     else if (path === '/') content = <LandingPage state={state} onEntered={setUser} />;
+    else if (itemDetailPath.test(path)) content = <ItemDetailPage key={`${user?.id || 'guest'}-${path}`} id={Number(itemDetailPath.exec(path)[1])} eventTitle={state.eventTitle} />;
     else if (itemViews[path]) content = <ItemsPage key={`${user?.id || 'guest'}-${path}`} view={itemViews[path]} onProfile={onProfile} isAdmin={!!state.isAdmin} />;
     else if (path === '/history') content = <HistoryPage key={user.id} />;
     else if (path === '/auction') content = <AuctionPage state={state} lastEvent={lastEvent} refresh={refresh} />;
