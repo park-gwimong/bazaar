@@ -49,39 +49,28 @@ module.exports = ({ models, broadcaster, imageStore }) => {
     router.delete('/items/:id/like', (req, res) => {
         res.json(models.items.setLike(Number(req.params.id), req.session.userId, false));
     });
+    // `images`: the item's photos in order, each a new data URL or an `/uploads/...` URL the item already has.
     router.post('/items', (req, res) => {
         const donor = models.donors.requireForUser(req.session.userId);
-        const { title, startPrice, category, description, dataUrl } = req.body || {};
-        const imageFile = dataUrl == null ? null : imageStore.save(dataUrl);
-        let item;
-        try {
-            // Ownership and the initial auction state never come from the request body.
-            item = models.items.create({ title, startPrice, category, description, donorId: donor.id }, imageFile);
-        } catch (err) {
-            imageStore.remove(imageFile);
-            throw err;
-        }
+        const { title, startPrice, category, description, images } = req.body || {};
+        // Ownership and the initial auction state never come from the request body.
+        const item = imageStore.withImageList(images, (stored) =>
+            models.items.create({ title, startPrice, category, description, donorId: donor.id }, stored));
         broadcaster.items();
         res.status(201).json({ item });
     });
     router.put('/items/:id', (req, res) => {
         const donor = models.donors.requireForUser(req.session.userId);
-        const { title, startPrice, category, description, dataUrl, removeImage } = req.body || {};
-        const imageFile = dataUrl != null ? imageStore.save(dataUrl) : removeImage === true ? null : undefined;
-        let result;
-        try {
-            result = models.items.updateForDonor(Number(req.params.id), donor.id, { title, startPrice, category, description }, imageFile);
-        } catch (err) {
-            if (imageFile) imageStore.remove(imageFile);
-            throw err;
-        }
-        imageStore.remove(result.previousImage);
+        // Without `images` the photos stay as they are.
+        const { title, startPrice, category, description, images } = req.body || {};
+        const { item } = imageStore.withImageList(images, (stored) =>
+            models.items.updateForDonor(Number(req.params.id), donor.id, { title, startPrice, category, description }, stored));
         broadcaster.items();
-        res.json({ item: result.item });
+        res.json({ item });
     });
     router.delete('/items/:id', (req, res) => {
         const donor = models.donors.requireForUser(req.session.userId);
-        imageStore.remove(models.items.removeForDonor(Number(req.params.id), donor.id));
+        imageStore.removeAll(models.items.removeForDonor(Number(req.params.id), donor.id));
         broadcaster.items();
         res.json({ success: true });
     });

@@ -2,7 +2,10 @@ const { ITEM_STATUS, MAX_BID_AMOUNT } = require('../constants');
 const { badRequest, notFound, conflict } = require('../utils/errors');
 const { VALID_AUCTION_IDS } = require('./validAuctions');
 
-const serializeItem = (row) =>
+const imageUrl = (fileName) => `/uploads/${fileName}`;
+
+/** `imageFiles`: the item's photo file names in display order; the first is the cover. */
+const serializeItem = (row, imageFiles = []) =>
     row ? {
         id: row.id,
         title: row.title,
@@ -11,7 +14,8 @@ const serializeItem = (row) =>
         donorId: row.donor_id || null,
         category: row.category || null,
         description: row.description || null,
-        imageUrl: row.image_path ? `/uploads/${row.image_path}` : null,
+        imageUrl: imageFiles.length ? imageUrl(imageFiles[0]) : null,
+        images: imageFiles.map(imageUrl),
         status: row.status || ITEM_STATUS.NONE,
         likeCount: row.like_count || 0,
         liked: !!row.liked,
@@ -61,7 +65,15 @@ function parseItemInput(input = {}) {
     };
 }
 
+/** Serializes item rows together with their photos. */
+function createItemSerializer(db) {
+    const imagesOf = db.prepare('SELECT file_name FROM item_images WHERE item_id = ? ORDER BY position, id');
+    const imageFiles = (itemId) => imagesOf.all(itemId).map((image) => image.file_name);
+    return { imageFiles, serialize: (row, extra = {}) => (row ? serializeItem({ ...row, ...extra }, imageFiles(row.id)) : null) };
+}
+
 module.exports = (db, donors) => {
+    const { imageFiles, serialize } = createItemSerializer(db);
     const getRow = (id) => db.prepare('SELECT * FROM items WHERE id = ?').get(id);
     const requireRow = (id) => {
         const row = getRow(id);
@@ -85,21 +97,46 @@ module.exports = (db, donors) => {
     `);
     const likerNames = (itemId, viewerId) => recentLikers.all(itemId, viewerId).map((row) => row.name);
     /** Serializes list rows with the names of their most recent likers other than the viewer. */
-    const withLikers = (viewerId) => (row) => serializeItem({ ...row, liker_names: row.like_count ? likerNames(row.id, viewerId) : [] });
+    const withLikers = (viewerId) => (row) => serialize(row, { liker_names: row.like_count ? likerNames(row.id, viewerId) : [] });
 
     const resolveDonor = (item) => item.donorId ? donors.get(item.donorId) : donors.findOrCreate(item.provider);
-    const insert = (item, imageFile = null) => {
+    const insert = (item) => {
         const donor = resolveDonor(item);
         return db
             .prepare(
-                `INSERT INTO items (title, start_price, provider, donor_id, category, description, image_path, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, '${ITEM_STATUS.NONE}')`
+                `INSERT INTO items (title, start_price, provider, donor_id, category, description, status)
+                 VALUES (?, ?, ?, ?, ?, ?, '${ITEM_STATUS.NONE}')`
             )
-            .run(item.title, item.startPrice, donor.name, donor.id, item.category, item.description, imageFile);
+            .run(item.title, item.startPrice, donor.name, donor.id, item.category, item.description);
+    };
+
+    const insertImage = db.prepare('INSERT INTO item_images (item_id, file_name, position) VALUES (?, ?, ?)');
+    /**
+     * Replaces the item's photos with `images` ({ files, created } from the image store), in that order.
+     * A file not created by this request must already belong to the item, so a client cannot claim
+     * another item's photo. Returns the file names the item no longer uses. Call inside a transaction.
+     */
+    const replaceImages = (itemId, images) => {
+        const current = imageFiles(itemId);
+        const created = new Set(images.created);
+        const files = images.files;
+        if (new Set(files).size !== files.length || files.some((file) => !created.has(file) && !current.includes(file))) {
+            throw badRequest('IMAGES_INVALID', '사진 정보가 바뀌었어요. 화면을 새로고침한 뒤 다시 시도해주세요.');
+        }
+        db.prepare('DELETE FROM item_images WHERE item_id = ?').run(itemId);
+        files.forEach((file, position) => insertImage.run(itemId, file, position));
+        return current.filter((file) => !files.includes(file));
     };
 
     return {
-        get: (id) => serializeItem(getRow(id)),
+        get: (id) => serialize(getRow(id)),
+
+        /** One item for the public detail page, with likes like the catalog. `viewerId` marks the viewer's like. */
+        getDetail(id, viewerId = null) {
+            const row = Number.isSafeInteger(id) ? db.prepare(`${ITEM_WITH_LIKES} WHERE i.id = ?`).get(viewerId, id) : null;
+            if (!row) throw notFound('ITEM_NOT_FOUND', '물품을 찾을 수 없습니다.');
+            return withLikers(viewerId)(row);
+        },
 
         /** Admin list: every item with its auction outcome so far. */
         listWithResults() {
@@ -131,7 +168,7 @@ module.exports = (db, donors) => {
                     const valid = validResult.get(row.id);
                     const bid = row.status === ITEM_STATUS.RUNNING ? highestBid.get(row.id) : null;
                     return {
-                        ...serializeItem(row),
+                        ...serialize(row),
                         hasBeenAuctioned: !!last,
                         lastAuctionUnsold: !!last && !last.winner_user_id,
                         result: valid
@@ -199,9 +236,14 @@ module.exports = (db, donors) => {
             return { itemId: id, liked: !!liked, likeCount: count, likerNames: likerNames(id, userId) };
         },
 
-        create(input, imageFile = null) {
-            const result = db.transaction(() => insert(parseItemInput(input), imageFile))();
-            return serializeItem(getRow(result.lastInsertRowid));
+        /** `images`: { files, created } from the image store, or null for no photos. */
+        create(input, images = null) {
+            const id = db.transaction(() => {
+                const itemId = insert(parseItemInput(input)).lastInsertRowid;
+                if (images) replaceImages(itemId, images);
+                return itemId;
+            })();
+            return serialize(getRow(id));
         },
 
         /** All-or-nothing import. Reports the 1-based row number of the first invalid row. */
@@ -226,71 +268,70 @@ module.exports = (db, donors) => {
             return parsed.length;
         },
 
-        update(id, input) {
+        /**
+         * Administrator edit. `images`: null keeps the photos, otherwise { files, created } replaces them.
+         * Returns the updated item and the photo files it no longer uses.
+         */
+        update(id, input, images = null) {
             const row = requireRow(id);
             const next = parseItemInput(input);
             const auctioned = row.status === ITEM_STATUS.RUNNING || row.status === ITEM_STATUS.CLOSED;
             if (auctioned && next.startPrice !== row.start_price) {
                 throw conflict('ITEM_PRICE_LOCKED', '경매가 진행 중이거나 종료된 물품은 시작가를 변경할 수 없습니다.');
             }
-            db.transaction(() => {
+            const removedImages = db.transaction(() => {
                 const donor = resolveDonor(next);
                 db.prepare(
                     'UPDATE items SET title = ?, start_price = ?, provider = ?, donor_id = ?, category = ?, description = ? WHERE id = ?'
                 ).run(next.title, next.startPrice, donor.name, donor.id, next.category, next.description, id);
+                return images ? replaceImages(id, images) : [];
             })();
-            return serializeItem(getRow(id));
+            return { item: serialize(getRow(id)), removedImages };
         },
 
         /**
          * Donor self-service edit. Only the donor's own items that are not yet queued for auction can change.
-         * `imageFile`: undefined keeps the photo, null clears it, a file name replaces it.
-         * Returns the updated item and the previous image file name when it was replaced or cleared.
+         * `images`: null keeps the photos, otherwise { files, created } replaces them.
+         * Returns the updated item and the photo files it no longer uses.
          */
-        updateForDonor(id, donorId, input, imageFile) {
+        updateForDonor(id, donorId, input, images = null) {
             const next = parseItemInput({ ...input, donorId, provider: '' });
-            const previousImage = db.transaction(() => {
-                const row = requireOwnedEditable(id, donorId);
-                const image = imageFile === undefined ? row.image_path : imageFile;
+            const removedImages = db.transaction(() => {
+                requireOwnedEditable(id, donorId);
                 db.prepare(
-                    'UPDATE items SET title = ?, start_price = ?, category = ?, description = ?, image_path = ? WHERE id = ?'
-                ).run(next.title, next.startPrice, next.category, next.description, image, id);
-                return imageFile === undefined ? null : row.image_path || null;
+                    'UPDATE items SET title = ?, start_price = ?, category = ?, description = ? WHERE id = ?'
+                ).run(next.title, next.startPrice, next.category, next.description, id);
+                return images ? replaceImages(id, images) : [];
             })();
-            return { item: serializeItem(getRow(id)), previousImage };
+            return { item: serialize(getRow(id)), removedImages };
         },
 
-        /** Donor self-service delete; same ownership and status rules as updateForDonor. Returns the image file name. */
+        /** Donor self-service delete; same ownership and status rules as updateForDonor. Returns the photo files to clean up. */
         removeForDonor(id, donorId) {
             return db.transaction(() => {
-                const row = requireOwnedEditable(id, donorId);
+                requireOwnedEditable(id, donorId);
+                const files = imageFiles(id);
                 db.prepare('DELETE FROM items WHERE id = ?').run(id);
-                return row.image_path || null;
+                return files;
             })();
         },
 
-        /** Sets (or clears, with null) the image file name. Returns the previous file name. */
-        setImage(id, fileName) {
-            const row = requireRow(id);
-            db.prepare('UPDATE items SET image_path = ? WHERE id = ?').run(fileName, id);
-            return row.image_path || null;
-        },
-
-        /** Deletes an item with its auctions and bids. Returns the image file name to clean up. */
+        /** Deletes an item with its auctions and bids. Returns the photo files to clean up. */
         remove(id) {
             const row = requireRow(id);
             if (row.status === ITEM_STATUS.RUNNING) {
                 throw conflict('ITEM_RUNNING', '경매가 진행 중인 물품은 삭제할 수 없습니다. 먼저 경매를 종료해주세요.');
             }
-            db.transaction(() => {
+            return db.transaction(() => {
+                const files = imageFiles(id);
                 db.prepare('DELETE FROM bids WHERE auction_id IN (SELECT id FROM auctions WHERE item_id = ?)').run(id);
                 db.prepare('DELETE FROM auctions WHERE item_id = ?').run(id);
                 db.prepare('DELETE FROM items WHERE id = ?').run(id);
+                return files;
             })();
-            return row.image_path || null;
         },
     };
 };
 
-module.exports.serializeItem = serializeItem;
+module.exports.createItemSerializer = createItemSerializer;
 module.exports.parseItemInput = parseItemInput;

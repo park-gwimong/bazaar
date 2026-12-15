@@ -17,7 +17,7 @@ test('item self registration requires an account linked to a donor and unlinking
     const legacy = server.models.donors.findOrCreate('기존 기부자');
     const person = server.client();
     const user = (await person('POST', '/api/public/register', registration(legacy.name, { registrationType: 'PARTICIPANT' }))).data.user;
-    assert.equal((await person('POST', '/api/user/items', { ...itemInput, donorId: legacy.id, provider: legacy.name, dataUrl: PNG })).data.code, 'DONOR_REQUIRED');
+    assert.equal((await person('POST', '/api/user/items', { ...itemInput, donorId: legacy.id, provider: legacy.name, images: [PNG] })).data.code, 'DONOR_REQUIRED');
     assert.equal((await person('GET', `/api/user/items?donorId=${legacy.id}`)).status, 403);
     assert.equal(server.models.items.listWithResults().length, 0);
     assert.equal(fs.readdirSync(server.uploadDir).length, 0);
@@ -93,7 +93,7 @@ test('photo and item are saved together; invalid images or item input leave no r
     t.after(() => server.close());
     const person = server.client();
     await person('POST', '/api/public/register', registration('사진 기부자'));
-    const created = await person('POST', '/api/user/items', { ...itemInput, dataUrl: PNG });
+    const created = await person('POST', '/api/user/items', { ...itemInput, images: [PNG] });
     assert.equal(created.status, 201);
     assert.match(created.data.item.imageUrl, /^\/uploads\/[a-z0-9-]+\.png$/);
     const image = await fetch(server.baseUrl + created.data.item.imageUrl);
@@ -101,10 +101,10 @@ test('photo and item are saved together; invalid images or item input leave no r
     assert.equal(image.headers.get('content-type'), 'image/png');
     assert.equal(fs.readdirSync(server.uploadDir).length, 1);
     for (const [input, errorCode] of [
-        [{ ...itemInput, dataUrl: 'data:image/png;base64,YWJj' }, 'IMAGE_INVALID'],
-        [{ ...itemInput, dataUrl: 'data:text/html;base64,PGI+' }, 'IMAGE_INVALID'],
-        [{ ...itemInput, title: ' ', dataUrl: PNG }, 'ITEM_TITLE_REQUIRED'],
-        [{ ...itemInput, startPrice: -1, dataUrl: PNG }, 'ITEM_PRICE_INVALID'],
+        [{ ...itemInput, images: ['data:image/png;base64,YWJj'] }, 'IMAGE_INVALID'],
+        [{ ...itemInput, images: ['data:text/html;base64,PGI+'] }, 'IMAGE_INVALID'],
+        [{ ...itemInput, title: ' ', images: [PNG] }, 'ITEM_TITLE_REQUIRED'],
+        [{ ...itemInput, startPrice: -1, images: [PNG] }, 'ITEM_PRICE_INVALID'],
     ]) {
         assert.equal((await person('POST', '/api/user/items', input)).data.code, errorCode);
         assert.equal(server.models.items.listWithResults().length, 1);
@@ -112,7 +112,7 @@ test('photo and item are saved together; invalid images or item input leave no r
     }
     const large = Buffer.alloc(MAX_IMAGE_BYTES + 1);
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(large);
-    const result = await person('POST', '/api/user/items', { ...itemInput, dataUrl: 'data:image/png;base64,' + large.toString('base64') });
+    const result = await person('POST', '/api/user/items', { ...itemInput, images: ['data:image/png;base64,' + large.toString('base64')] });
     assert.equal(result.data.code, 'IMAGE_TOO_LARGE');
     assert.equal(fs.readdirSync(server.uploadDir).length, 1);
     assert.equal(server.models.items.listWithResults().length, 1);
@@ -152,7 +152,7 @@ test('administrators edit and delete items registered by any donor, except while
     const person = server.client();
     await person('POST', '/api/public/register', registration('관리 대상 기부자'));
     const donor = (await person('GET', '/api/user/donor')).data.donor;
-    const item = (await person('POST', '/api/user/items', { ...itemInput, dataUrl: PNG })).data.item;
+    const item = (await person('POST', '/api/user/items', { ...itemInput, images: [PNG] })).data.item;
     const kept = (await person('POST', '/api/user/items', { ...itemInput, title: '경매할 물품' })).data.item;
     const admin = server.client();
     await admin('POST', '/api/admin/login', { password: ADMIN_PASSWORD });
@@ -190,7 +190,7 @@ test('donors edit and delete only their own items that are not yet queued for au
     const donor = (await person('GET', '/api/user/donor')).data.donor;
     const other = server.models.donors.create({ name: '남의 기부자', donationMode: 'BENEFICIARY' });
     const foreign = server.models.items.create({ ...itemInput, donorId: other.id });
-    const item = (await person('POST', '/api/user/items', { ...itemInput, dataUrl: PNG })).data.item;
+    const item = (await person('POST', '/api/user/items', { ...itemInput, images: [PNG] })).data.item;
     const firstImage = item.imageUrl;
 
     assert.equal((await server.client()('PUT', `/api/user/items/${item.id}`, itemInput)).status, 401);
@@ -210,13 +210,13 @@ test('donors edit and delete only their own items that are not yet queued for au
     assert.equal(edited.data.item.status, 'NONE');
     assert.equal(edited.data.item.imageUrl, firstImage, 'photo is kept when not sent');
     assert.equal((await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, title: ' ' })).data.code, 'ITEM_TITLE_REQUIRED');
-    assert.equal((await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, title: ' ', dataUrl: PNG })).data.code, 'ITEM_TITLE_REQUIRED');
+    assert.equal((await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, title: ' ', images: [PNG] })).data.code, 'ITEM_TITLE_REQUIRED');
     assert.equal(fs.readdirSync(server.uploadDir).length, 1, 'failed edit leaves no orphan file');
 
-    const replaced = (await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, dataUrl: PNG })).data.item;
+    const replaced = (await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, images: [PNG] })).data.item;
     assert.notEqual(replaced.imageUrl, firstImage);
     assert.equal(fs.readdirSync(server.uploadDir).length, 1, 'previous photo is removed');
-    const cleared = (await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, removeImage: true })).data.item;
+    const cleared = (await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, images: [] })).data.item;
     assert.equal(cleared.imageUrl, null);
     assert.equal(fs.readdirSync(server.uploadDir).length, 0);
 
@@ -228,7 +228,7 @@ test('donors edit and delete only their own items that are not yet queued for au
     assert.equal((await person('DELETE', `/api/user/items/${item.id}`)).data.code, 'ITEM_LOCKED');
     await admin('POST', '/api/admin/auction/standby', { itemId: item.id });
 
-    await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, dataUrl: PNG });
+    await person('PUT', `/api/user/items/${item.id}`, { ...itemInput, images: [PNG] });
     assert.equal(fs.readdirSync(server.uploadDir).length, 1);
     assert.equal((await person('DELETE', `/api/user/items/${item.id}`)).status, 200);
     assert.equal(server.models.items.get(item.id), null);

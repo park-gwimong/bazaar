@@ -4,6 +4,8 @@ import { errorCode, errorMessage } from '../../api';
 import useCountdown from '../../hooks/useCountdown';
 import { formatNumber, formatTime, formatWon } from '../../lib/format';
 import Icon from '../common/Icon';
+import ItemGallery from '../common/ItemGallery';
+import { Modal } from '../common/Modal';
 
 function useFlash(trigger, durationMs) {
     const [visible, setVisible] = useState(false);
@@ -103,6 +105,8 @@ export default function LiveAuction({ active, user, state, lastEvent, refresh, o
     const minNext = highest ? highest.amount + bidIncrement : item.startPrice || bidIncrement;
     const iAmHighest = highest?.userId === user.id;
     const [failedImage, setFailedImage] = useState(null);
+    const [showPhotos, setShowPhotos] = useState(false);
+    const photoCount = item.images?.length || 0;
     const previousPrice = useRef({ auctionId: auction.id, price: currentPrice });
     const [jump, setJump] = useState(null);
     useEffect(() => {
@@ -127,7 +131,7 @@ export default function LiveAuction({ active, user, state, lastEvent, refresh, o
                     </div>
                     <div className="auction-product">
                         {item.imageUrl && failedImage !== item.imageUrl ? <img src={item.imageUrl} alt={item.title} onError={() => setFailedImage(item.imageUrl)} /> : <div className="item-placeholder"><Icon name="gift" /></div>}
-                        <div className="min-w-0"><span className="badge mb-2">{item.category || '기부 물품'}</span><h2 className="text-xl sm:text-2xl font-bold leading-snug break-words">{item.title}</h2><p className="text-sm text-gray-500 mt-2">{item.provider} 님의 나눔</p></div>
+                        <div className="min-w-0"><span className="badge mb-2">{item.category || '기부 물품'}</span><h2 className="text-xl sm:text-2xl font-bold leading-snug break-words">{item.title}</h2><p className="text-sm text-gray-500 mt-2">{item.provider} 님의 나눔</p>{photoCount > 1 && <button type="button" className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-primary" onClick={() => setShowPhotos(true)} aria-haspopup="dialog"><Icon name="image" size={17} />사진 {photoCount}장 보기</button>}</div>
                     </div>
                     {item.description && <p className="auction-description text-sm text-gray-600 mb-6 leading-relaxed">{item.description}</p>}
                     <div className="price-panel" aria-live="polite" aria-atomic="true">
@@ -139,6 +143,8 @@ export default function LiveAuction({ active, user, state, lastEvent, refresh, o
                 </section>
                 <BidFeed bids={bids} userId={user.id} />
             </div>
+            {/* A popup, not the detail page, so bidders keep the countdown and their place. */}
+            {showPhotos && <Modal title={item.title} onClose={() => setShowPhotos(false)}><ItemGallery key={item.id} images={item.images} title={item.title} /></Modal>}
         </Container>
     );
 }

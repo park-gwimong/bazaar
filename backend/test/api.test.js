@@ -48,11 +48,13 @@ test('full flow: enter, bid as yourself only, win, settle', async () => {
     assert.equal(created.status, 201);
     const itemId = created.data.item.id;
 
-    const image = await admin('PUT', `/api/admin/items/${itemId}/image`, { dataUrl: PNG_DATA_URL });
+    const itemFields = { title: '무선 이어폰', provider: '박기부', startPrice: 10000 };
+    const image = await admin('PUT', `/api/admin/items/${itemId}`, { ...itemFields, images: [PNG_DATA_URL] });
     assert.equal(image.status, 200);
     assert.match(image.data.item.imageUrl, /^\/uploads\/.+\.png$/);
+    assert.deepEqual(image.data.item.images, [image.data.item.imageUrl]);
     assert.equal((await fetch(server.baseUrl + image.data.item.imageUrl)).status, 200);
-    const badImage = await admin('PUT', `/api/admin/items/${itemId}/image`, { dataUrl: 'data:text/html;base64,PGI+' });
+    const badImage = await admin('PUT', `/api/admin/items/${itemId}`, { ...itemFields, images: ['data:text/html;base64,PGI+'] });
     assert.equal(badImage.data.code, 'IMAGE_INVALID');
 
     await admin('POST', '/api/admin/auction/standby', { itemId });

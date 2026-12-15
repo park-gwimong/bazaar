@@ -131,6 +131,23 @@ const migrations = [
             CREATE INDEX idx_item_likes_item ON item_likes(item_id);
         `);
     },
+
+    // 7. Items carry several photos in order; the first is the cover. The single photo moves over.
+    function itemImages(db) {
+        db.exec(`
+            CREATE TABLE item_images (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                file_name TEXT NOT NULL,
+                position INTEGER NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX idx_item_images_item ON item_images(item_id, position);
+            INSERT INTO item_images (item_id, file_name, position)
+            SELECT id, image_path, 0 FROM items WHERE TRIM(COALESCE(image_path, '')) <> '';
+            ALTER TABLE items DROP COLUMN image_path;
+        `);
+    },
 ];
 
 function migrate(db) {

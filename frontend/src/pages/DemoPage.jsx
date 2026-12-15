@@ -4,13 +4,12 @@ import Icon from '../components/common/Icon';
 import Form from '../components/common/Form';
 import DonorFields from '../components/common/DonorFields';
 import ItemFields from '../components/common/ItemFields';
-import ItemPhotoField from '../components/common/ItemPhotoField';
+import ItemPhotosField, { photoValues } from '../components/common/ItemPhotosField';
 import { ConfirmModal } from '../components/common/Modal';
 import { useToast } from '../components/common/Toast';
 import ItemCard from '../components/landing/ItemCard';
 import LiveAuction from '../components/auction/LiveAuction';
 import HistorySummary from '../components/auction/HistorySummary';
-import { resizeImage } from '../lib/image';
 import { formatWon } from '../lib/format';
 import { DEMO_DONOR, DEMO_ITEMS, DEMO_RULES, DEMO_USER, createDemoAuction, createDemoWins, placeDemoBid, demoWinning } from '../lib/demo';
 
@@ -22,25 +21,16 @@ function SampleItems({ donor }) {
     const [items, setItems] = useState(() => DEMO_ITEMS.map((item) => ({ ...item })));
     const [editing, setEditing] = useState(false);
     const [form, setForm] = useState(emptyItem);
-    const [photo, setPhoto] = useState(null);
+    const [photos, setPhotos] = useState([]);
     const [photoBusy, setPhotoBusy] = useState(false);
-    const [photoError, setPhotoError] = useState('');
     const addButton = useRef(null);
     const toast = useToast();
-    const selectPhoto = async (file) => {
-        setPhotoError('');
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setPhotoError('JPG, PNG, WEBP 사진을 선택해주세요.'); return; }
-        setPhotoBusy(true);
-        try { setPhoto({ url: await resizeImage(file), name: file.name }); }
-        catch { setPhotoError('사진을 읽지 못했어요. 다른 사진을 선택해주세요.'); }
-        finally { setPhotoBusy(false); }
-    };
     const finish = () => {
-        setForm(emptyItem()); setPhoto(null); setPhotoError(''); setEditing(false);
+        setForm(emptyItem()); setPhotos([]); setEditing(false);
         requestAnimationFrame(() => addButton.current?.focus());
     };
     const save = () => {
-        setItems((current) => [{ ...form, id: `demo-${Date.now()}`, provider: donor.name.trim(), startPrice: Number(form.startPrice), imageUrl: photo?.url, status: 'NONE' }, ...current]);
+        setItems((current) => [{ ...form, id: `demo-${Date.now()}`, provider: donor.name.trim(), startPrice: Number(form.startPrice), images: photoValues(photos), imageUrl: photos[0]?.src || null, status: 'NONE' }, ...current]);
         finish();
         toast.success('샘플 목록에 물품을 등록했어요.');
     };
@@ -48,11 +38,11 @@ function SampleItems({ donor }) {
         <div className="flex flex-wrap items-start justify-between gap-4 mb-6"><div><h2 id="items-title" className="section-title" tabIndex={-1}>기부 물품을 둘러보고 등록해요</h2><p className="section-description">샘플 기부자로 등록된 상태예요. 직접 물품 정보를 입력해보세요.</p></div><button ref={addButton} onClick={() => setEditing(true)} className="btn btn-primary" disabled={editing}>샘플 물품 등록</button></div>
         {editing && <section className="panel p-5 sm:p-7 mb-7" aria-labelledby="sample-item-title"><h3 id="sample-item-title" className="text-xl font-bold mb-2">샘플 물품 등록</h3><p className="text-sm text-gray-500 mb-6">체험용 내용만 입력해주세요. 사진과 입력값은 서버로 전송되지 않아요.</p><Form noValidate onSubmit={save} disabled={photoBusy}>
             <ItemFields form={form} onChange={setForm} donor={donor} autoFocus />
-            <ItemPhotoField imageUrl={photo?.url} fileName={photo?.name} pending={photoBusy} error={photoError} onSelect={selectPhoto} onRemove={() => { setPhoto(null); setPhotoError(''); }} />
+            <ItemPhotosField photos={photos} onChange={setPhotos} onBusyChange={setPhotoBusy} />
             <div className="flex flex-wrap justify-end gap-2"><button type="button" className="btn btn-secondary" onClick={finish}>취소</button><button type="submit" className="btn btn-primary btn-lg">샘플 목록에 등록</button></div>
         </Form></section>}
         <p className="text-sm text-gray-500 mb-4">총 {items.length}개 · 물품과 이미지는 체험용 예시예요.</p>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{items.map((item) => <ItemCard key={item.id} item={item} showStatus />)}</div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{items.map((item) => <ItemCard key={item.id} item={item} showStatus link={false} />)}</div>
         <div className="demo-next"><p>실제 물품은 <strong>기부 물품 → 내 기부 물품</strong>에서 등록해요.</p><a href="#auction" className="btn btn-soft">다음: 입찰 체험<Icon name="arrow-right" size={17} /></a></div>
     </>;
 }

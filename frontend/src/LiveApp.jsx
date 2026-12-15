@@ -12,7 +12,8 @@ export default function LiveApp() {
     const { state, lastEvent, failed, refresh, setUser } = useBazaarState();
 
     useEffect(() => {
-        if (state?.eventTitle) document.title = `${isAdminRoute ? '운영자' : pageNames[path] || '페이지 없음'} · ${state.eventTitle} · Bazaar`;
+        // The item detail page replaces its placeholder name with the item title once loaded.
+        if (state?.eventTitle) document.title = `${isAdminRoute ? '운영자' : pageNames[path] || (/^\/items\/\d+$/.test(path) ? '물품 상세' : '페이지 없음')} · ${state.eventTitle} · Bazaar`;
     }, [state?.eventTitle]);
 
     if (!state) {

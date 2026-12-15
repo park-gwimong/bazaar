@@ -13,6 +13,7 @@ export const api = {
     // Public
     getState: () => http.get('/public/state').then(data),
     getItems: (params) => http.get('/public/items', { params }).then(data),
+    getItem: (id) => http.get(`/public/items/${id}`).then(data),
     getItemLikers: (id) => http.get(`/public/items/${id}/likers`).then(data),
     getRanking: () => http.get('/public/ranking').then(data),
     enter: (name, pin) => http.post('/public/enter', { name, pin }).then(data),
@@ -52,8 +53,6 @@ export const api = {
         importItems: (items) => http.post('/admin/items/bulk', { items }).then(data),
         updateItem: (id, item) => http.put(`/admin/items/${id}`, item).then(data),
         deleteItem: (id) => http.delete(`/admin/items/${id}`).then(data),
-        setItemImage: (id, dataUrl) => http.put(`/admin/items/${id}/image`, { dataUrl }).then(data),
-        removeItemImage: (id) => http.delete(`/admin/items/${id}/image`).then(data),
         toggleStandby: (itemId) => http.post('/admin/auction/standby', { itemId }).then(data),
         startAuction: (itemId) => http.post('/admin/auction/start', { itemId }).then(data),
         closeAuction: (itemId) => http.post('/admin/auction/close', { itemId }).then(data),

@@ -29,3 +29,17 @@ describe('ItemCard likers summary', () => {
         expect(summary().textContent).toContain('회원님이 좋아합니다');
     });
 });
+
+describe('ItemCard detail link', () => {
+    it('links the title to the item page and counts extra photos', () => {
+        render(<ItemCard item={item({ images: ['/a.jpg', '/b.jpg', '/c.jpg'], imageUrl: '/a.jpg' })} />);
+        expect(screen.getByRole('link', { name: '텀블러' }).getAttribute('href')).toBe('/items/1');
+        expect(screen.getByLabelText('사진 3장')).toBeTruthy();
+    });
+
+    it('has no link for sample items and no count for a single photo', () => {
+        render(<ItemCard item={item({ images: ['/a.jpg'], imageUrl: '/a.jpg' })} link={false} />);
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(screen.queryByLabelText(/사진 \d장/)).toBeNull();
+    });
+});

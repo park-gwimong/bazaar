@@ -17,7 +17,8 @@ export default function WaitingView({ standbyItem }) {
                         <span className="badge badge-blue mb-3">다음 순서</span>
                         <h2 className="text-2xl font-bold break-words">{standbyItem.title}</h2>
                         <p className="text-sm text-gray-500 mt-2">{standbyItem.category || '기부 물품'} · {standbyItem.provider} 님의 나눔</p>
-                        {standbyItem.description && <p className="text-gray-600 text-sm mt-3">{standbyItem.description}</p>}
+                        {standbyItem.description && <p className="text-gray-600 text-sm mt-3 line-clamp-3">{standbyItem.description}</p>}
+                        <a href={`/items/${standbyItem.id}`} className="inline-flex items-center gap-1.5 min-h-[44px] mt-2 text-sm font-semibold text-primary">{standbyItem.images?.length > 1 ? `사진 ${standbyItem.images.length}장과 자세한 정보 보기` : '물품 자세히 보기'}<Icon name="arrow-right" size={16} /></a>
                         <div className="border-t border-gray-100 mt-5 pt-4 flex justify-between gap-3"><span className="text-sm text-gray-500">시작가</span><span className="text-primary font-bold font-mono">{formatWon(standbyItem.startPrice)}</span></div>
                     </div>
                 </article>
