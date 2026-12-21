@@ -4,17 +4,7 @@ import ItemCatalog from '../components/landing/ItemCatalog';
 import GiftIllustration from '../components/landing/GiftIllustration';
 import Icon from '../components/common/Icon';
 import useCountdown from '../hooks/useCountdown';
-import { formatStartCountdown, parseServerDate } from '../lib/format';
-
-/** "2026년 12월 21일 (월) 오후 3:00" in the viewer's time zone. */
-const formatStartTime = (value) => {
-    const date = parseServerDate(value);
-    if (!date) return '';
-    const day = date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
-    const weekday = date.toLocaleDateString('ko-KR', { weekday: 'short' });
-    const time = date.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
-    return `${day} (${weekday}) ${time}`;
-};
+import { formatStartCountdown, formatStartTime } from '../lib/format';
 
 export default function LandingPage({ state, onEntered }) {
     const { bazaarStatus, eventTitle, startTime, clockOffset } = state;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import MainHeader from '../components/common/MainHeader';
 import ProfileModal from '../components/auction/ProfileModal';
 import RankingModal from '../components/auction/RankingModal';
+import ScheduledIntro from '../components/auction/ScheduledIntro';
 import EnterForm, { AccountModal } from '../components/landing/EnterForm';
 import ScrollToTopButton from '../components/landing/ScrollToTopButton';
 import Icon from '../components/common/Icon';
@@ -32,7 +33,33 @@ export default function ParticipantPage({ path, state, lastEvent, refresh, setUs
     let content;
     if (!user && loginCopy[path]) {
         const [title, description] = loginCopy[path];
-        content = <main id="main" className="page-container py-10 sm:py-12"><h1 className="section-title">{title}</h1><p className="section-description">{description}</p><section className="panel p-6 sm:p-8 max-w-md mt-8" aria-labelledby="login-title"><Icon name="user" size={30} className="text-primary mb-4" /><h2 id="login-title" className="font-bold text-lg mb-2">먼저 로그인해주세요</h2><p className="text-sm text-gray-500 mb-6">{state.bazaarStatus === 'ENDED' ? '등록했던 이름과 PIN으로 로그인해주세요.' : '처음이라면 참여자 또는 기부자로 등록할 수 있어요.'}</p><EnterForm ended={state.bazaarStatus === 'ENDED'} designatedBeneficiaryName={state.designatedBeneficiaryName} onEntered={setUser} /></section></main>;
+        const waiting = path === '/auction' && state.bazaarStatus === 'SCHEDULED';
+        const ended = state.bazaarStatus === 'ENDED';
+        // Keep the section and EnterForm in the same slots so an open registration survives the transition.
+        content = (
+            <main id="main" className="page-container py-10 sm:py-12">
+                {waiting ? (
+                    <ScheduledIntro eventTitle={state.eventTitle} startTime={state.startTime} clockOffset={state.clockOffset} />
+                ) : (
+                    <>
+                        <h1 className="section-title">{title}</h1>
+                        <p className="section-description">{description}</p>
+                    </>
+                )}
+                <section
+                    className={waiting ? 'max-w-[920px] mx-auto mt-4' : 'panel p-6 sm:p-8 max-w-md mt-8'}
+                    aria-label={waiting ? '등록과 로그인' : undefined}
+                    aria-labelledby={waiting ? undefined : 'login-title'}
+                >
+                    {!waiting && <>
+                        <Icon name="user" size={30} className="text-primary mb-4" />
+                        <h2 id="login-title" className="font-bold text-lg mb-2">먼저 로그인해주세요</h2>
+                        <p className="text-sm text-gray-500 mb-6">{ended ? '등록했던 이름과 PIN으로 로그인해주세요.' : '처음이라면 참여자 또는 기부자로 등록할 수 있어요.'}</p>
+                    </>}
+                    <EnterForm compact={waiting} ended={ended} designatedBeneficiaryName={state.designatedBeneficiaryName} onEntered={setUser} />
+                </section>
+            </main>
+        );
     } else if (homeShowsAuction) content = <AuctionPage state={state} lastEvent={lastEvent} refresh={refresh} />;
     else if (path === '/') content = <LandingPage state={state} onEntered={setUser} />;
     else if (itemDetailPath.test(path)) content = <ItemDetailPage key={`${user?.id || 'guest'}-${path}`} id={Number(itemDetailPath.exec(path)[1])} eventTitle={state.eventTitle} />;
