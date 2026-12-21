@@ -6,16 +6,19 @@ import ScheduledIntro from '../components/auction/ScheduledIntro';
 import EnterForm, { AccountModal } from '../components/landing/EnterForm';
 import ScrollToTopButton from '../components/landing/ScrollToTopButton';
 import Icon from '../components/common/Icon';
+import useSettlement from '../hooks/useSettlement';
 import LandingPage from './LandingPage';
 import ItemsPage from './ItemsPage';
 import ItemDetailPage from './ItemDetailPage';
 import HistoryPage from './HistoryPage';
+import SettlementPage from './SettlementPage';
 import AuctionPage from './AuctionPage';
 
 const loginCopy = {
     '/items/liked': ['좋아요한 물품', '로그인하면 좋아요를 누른 기부 물품만 모아서 볼 수 있어요.'],
     '/items/mine': ['내 기부 물품', '로그인하면 내가 기부한 물품을 확인하고 새로운 물품을 등록할 수 있어요.'],
-    '/history': ['낙찰 내역', '로그인하면 나의 낙찰 물품과 입금할 계좌, 입금 확인 상태를 확인할 수 있어요.'],
+    '/history': ['낙찰 내역', '로그인하면 나의 낙찰 물품과 입금 확인 상태를 확인할 수 있어요.'],
+    '/settlement': ['정산하기', '로그인하면 보낼 돈과 받을 돈을 확인할 수 있어요.'],
     '/auction': ['경매', '등록한 계정으로 로그인하고 경매에 함께해요.'],
 };
 
@@ -25,6 +28,7 @@ const itemDetailPath = /^\/items\/(\d+)$/;
 export default function ParticipantPage({ path, state, lastEvent, refresh, setUser }) {
     const [modal, setModal] = useState(null);
     const user = state.currentUser;
+    const settlementState = useSettlement(user?.id);
     const homeShowsAuction = path === '/' && !!user && state.bazaarStatus !== 'SCHEDULED';
     const onProfile = () => setModal('profile');
     useEffect(() => {
@@ -64,12 +68,13 @@ export default function ParticipantPage({ path, state, lastEvent, refresh, setUs
     else if (path === '/') content = <LandingPage state={state} onEntered={setUser} />;
     else if (itemDetailPath.test(path)) content = <ItemDetailPage key={`${user?.id || 'guest'}-${path}`} id={Number(itemDetailPath.exec(path)[1])} eventTitle={state.eventTitle} />;
     else if (itemViews[path]) content = <ItemsPage key={`${user?.id || 'guest'}-${path}`} view={itemViews[path]} onProfile={onProfile} isAdmin={!!state.isAdmin} />;
-    else if (path === '/history') content = <HistoryPage key={user.id} />;
+    else if (path === '/history') content = <HistoryPage key={user.id} {...settlementState} />;
+    else if (path === '/settlement') content = <SettlementPage key={user.id} {...settlementState} />;
     else if (path === '/auction') content = <AuctionPage state={state} lastEvent={lastEvent} refresh={refresh} />;
     else content = <main id="main" className="page-container empty-state"><h1 className="section-title">페이지를 찾을 수 없어요</h1><a className="btn btn-primary" href="/">홈으로 이동</a></main>;
     return <div className="participant-shell min-h-[100dvh] flex flex-col">
         <a href="#main" className="skip-link">본문으로 바로가기</a>
-        <MainHeader path={path} user={user} totalDonation={state.totalDonation} bazaarStatus={state.bazaarStatus} onProfile={onProfile} onRanking={() => setModal('ranking')} onEnter={() => setModal('enter')} />
+        <MainHeader path={path} user={user} pendingCount={settlementState.settlement?.pendingCount} totalDonation={state.totalDonation} bazaarStatus={state.bazaarStatus} onProfile={onProfile} onRanking={() => setModal('ranking')} onEnter={() => setModal('enter')} />
         <div className="flex-1">{content}</div>
         <footer className="border-t"><div className="page-container py-6 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500"><span className="font-semibold break-words">{state.eventTitle}</span><div className="flex flex-wrap"><a className="nav-link" href="/guide">사용자 가이드</a><a className="nav-link" href="/demo">샘플 체험</a><a className="nav-link" href="/admin">운영자</a></div></div></footer>
         <ScrollToTopButton />

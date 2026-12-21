@@ -4,7 +4,8 @@ import { formatWon } from '../../lib/format';
 
 const links = [['/', '홈', 'home'], ['/items', '기부 물품', 'gift'], ['/history', '낙찰 내역', 'receipt'], ['/auction', '경매', 'trophy']];
 
-export default function MainHeader({ path, user, totalDonation, bazaarStatus, onProfile, onRanking, onEnter }) {
+export default function MainHeader({ path, user, totalDonation, bazaarStatus, pendingCount = 0, onProfile, onRanking, onEnter }) {
+    const current = path.startsWith('/items') ? '/items' : path === '/settlement' ? '/history' : path;
     return <header className="site-header">
         <div className="header-inner">
             <a href="/" className="brand" aria-label="Bazaar 홈"><span className="brand-mark"><Icon name="heart" size={19} /></span>Bazaar</a>
@@ -15,7 +16,14 @@ export default function MainHeader({ path, user, totalDonation, bazaarStatus, on
             </div>
         </div>
         <nav aria-label="주요 메뉴" className="page-container main-navigation">
-            {links.map(([href, label, icon]) => <a key={href} href={href} className="main-nav-link" aria-current={(href === '/items' ? path.startsWith('/items') : path === href) ? 'page' : undefined}><Icon name={icon} size={21} className="main-nav-icon" /><span className="inline-flex items-center gap-1.5">{label}{href === '/auction' && bazaarStatus === 'LIVE' && <span className="live-dot" aria-label="진행 중" />}</span></a>)}
+            {links.map(([href, label, icon]) => <a key={href} href={href} className="main-nav-link" aria-current={current === href ? 'page' : undefined}>
+                <Icon name={icon} size={21} className="main-nav-icon" />
+                <span className="inline-flex items-center gap-1.5">
+                    {label}
+                    {href === '/history' && pendingCount > 0 && <span className="live-dot" role="img" aria-label="확인할 입금 있음" />}
+                    {href === '/auction' && bazaarStatus === 'LIVE' && <span className="live-dot" aria-label="진행 중" />}
+                </span>
+            </a>)}
         </nav>
     </header>;
 }

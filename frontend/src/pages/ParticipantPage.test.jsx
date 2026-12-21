@@ -5,7 +5,10 @@ import { ToastProvider } from '../components/common/Toast';
 import ParticipantPage from './ParticipantPage';
 
 vi.mock('../lib/socket', () => ({ socket: { on: vi.fn(), off: vi.fn() } }));
-vi.mock('../api', () => ({ api: {}, errorMessage: () => '', errorCode: () => null }));
+vi.mock('../api', () => ({
+    api: { getSettlement: vi.fn().mockResolvedValue({ pay: [], receive: [], isConfirmer: false, pendingCount: 0 }) },
+    errorMessage: () => '', errorCode: () => null,
+}));
 
 // jsdom has no modal dialogs or popovers.
 HTMLDialogElement.prototype.showModal ??= function showModal() { this.setAttribute('open', ''); };

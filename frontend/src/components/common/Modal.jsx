@@ -52,10 +52,10 @@ export function Modal({ title, onClose, children, closeDisabled = false }) {
     );
 }
 
-export function ConfirmModal({ title, children, confirmLabel = '확인', cancelLabel = '취소', danger = false, onConfirm, onClose }) {
+export function ConfirmModal({ title, children, confirmLabel = '확인', cancelLabel = '취소', danger = false, confirmDisabled = false, onConfirm, onClose }) {
     const [pending, setPending] = useState(false);
     const confirm = async () => {
-        if (pending) return;
+        if (pending || confirmDisabled) return;
         setPending(true);
         try { await onConfirm(); } finally { setPending(false); }
     };
@@ -64,7 +64,7 @@ export function ConfirmModal({ title, children, confirmLabel = '확인', cancelL
             <div className="text-gray-600 mb-7 text-sm leading-relaxed">{children}</div>
             <div className="flex gap-2 justify-end">
                 <button onClick={onClose} disabled={pending} className="btn btn-secondary">{cancelLabel}</button>
-                <button onClick={confirm} disabled={pending} aria-busy={pending} className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}>{pending ? '처리 중...' : confirmLabel}</button>
+                <button onClick={confirm} disabled={pending || confirmDisabled} aria-busy={pending} className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}>{pending ? '처리 중...' : confirmLabel}</button>
             </div>
         </Modal>
     );

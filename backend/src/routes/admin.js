@@ -6,6 +6,13 @@ const { toCsv } = require('../utils/csv');
 const { safeEqual } = require('../utils/crypto');
 const { unauthorized, conflict, tooManyRequests } = require('../utils/errors');
 
+const paymentLabels = { PAID: '입금 완료', REPORTED: '확인 대기', PARTIAL: '일부 입금', UNPAID: '미입금' };
+const formatPayment = (item) => {
+    if (item.status === 'PAID') return `입금 확인 (${item.paidAt} · ${item.confirmedBy ?? '운영자'})`;
+    if (item.status === 'REPORTED') return `확인 대기 (${item.reportedAt})`;
+    return '미입금';
+};
+
 module.exports = ({ config, models, broadcaster, imageStore }) => {
     const router = express.Router();
     const loginLimiter = createAttemptLimiter({ max: 10, windowMs: 5 * 60 * 1000 });
@@ -50,7 +57,9 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     router.put('/settings', (req, res) => {
         models.settings.update(req.body);
         broadcaster.settings();
-        if (req.body?.designatedBeneficiary !== undefined) broadcaster.settlement();
+        if (req.body?.designatedBeneficiary !== undefined || req.body?.beneficiaryManagerUserId !== undefined) {
+            broadcaster.settlement();
+        }
         res.json({ settings: models.settings.getAdmin() });
     });
 
@@ -75,6 +84,7 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     });
     router.delete('/donors/:id', (req, res) => {
         models.donors.remove(Number(req.params.id));
+        broadcaster.settlement();
         res.json({ success: true });
     });
 
@@ -108,6 +118,7 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     router.delete('/items/:id', (req, res) => {
         imageStore.removeAll(models.items.remove(Number(req.params.id)));
         broadcaster.auction();
+        broadcaster.settlement();
         broadcaster.items();
         res.json({ success: true });
     });
@@ -146,7 +157,8 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     });
 
     router.put('/users/:id/paid', (req, res) => {
-        const updated = models.settlement.setUserPaid(Number(req.params.id), (req.body || {}).paid);
+        const { paid, auctionIds } = req.body || {};
+        const updated = models.settlement.setUserPaid(Number(req.params.id), paid, auctionIds);
         broadcaster.settlement();
         res.json({ updated });
     });
@@ -155,6 +167,12 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
         const payment = models.settlement.setAuctionPaid(Number(req.params.auctionId), (req.body || {}).paid);
         broadcaster.settlement();
         res.json({ payment });
+    });
+
+    router.put('/settlement/:auctionId/return', (req, res) => {
+        const result = models.settlement.returnAuction(Number(req.params.auctionId));
+        broadcaster.settlement();
+        res.json(result);
     });
 
     router.post('/users/:id/reset-pin', (req, res) => {
@@ -173,8 +191,8 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
                 user.total,
                 user.paidAmount,
                 user.unpaidAmount,
-                user.unpaidAmount === 0 ? '입금 완료' : user.paidAmount > 0 ? '일부 입금' : '미입금',
-                user.wonItems.map((item) => `${item.title}: ${item.paidAt ? `입금 확인 (${item.paidAt})` : '미입금'}`).join(' / '),
+                paymentLabels[user.paymentStatus],
+                user.wonItems.map((item) => `${item.title}: ${formatPayment(item)}`).join(' / '),
                 user.wonItems.map((item) => {
                     const donor = item.donor;
                     const mode = donor?.donationMode === 'SELF' ? '자체 기부' : donor?.donationMode === 'BENEFICIARY' ? `바자회 지정 기부처: ${donor.beneficiary || '설정 전'}` : '기부 정보 미설정';

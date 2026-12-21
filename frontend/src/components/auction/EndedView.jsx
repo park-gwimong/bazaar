@@ -10,8 +10,9 @@ export default function EndedView({ totalDonation }) {
             <span className="badge badge-blue mb-4">바자회 종료</span>
             <h1 className="section-title">함께해서 더 따뜻했어요</h1>
             <p className="section-description mb-8">마음을 나눠주신 모든 분께 감사드려요.</p>
-            <div className="panel p-8 w-full max-w-md mb-6"><p className="text-sm text-gray-500 mb-2">우리가 함께 모은 기부금</p><p className="price-number text-primary">{formatWon(totalDonation)}</p><p className="text-gray-600 text-sm mt-4">낙찰 내역에서 입금할 계좌와 금액을 확인해주세요.</p></div>
-            <a href="/history" className="btn btn-primary btn-lg w-full max-w-md">내 낙찰 내역과 입금 계좌 보기</a>
+            <div className="panel p-8 w-full max-w-md mb-6"><p className="text-sm text-gray-500 mb-2">우리가 함께 모은 기부금</p><p className="price-number text-primary">{formatWon(totalDonation)}</p><p className="text-gray-600 text-sm mt-4">정산하기에서 보낼 돈과 받을 돈을 확인해주세요.</p></div>
+            <a href="/settlement" className="btn btn-primary btn-lg w-full max-w-md">정산하기</a>
+            <a href="/history" className="btn btn-secondary w-full max-w-md mt-3">내 낙찰 내역 보기</a>
         </Centered>
     );
 }

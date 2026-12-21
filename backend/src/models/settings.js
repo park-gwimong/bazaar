@@ -14,6 +14,7 @@ const KEYS = {
     bidIncrement: 'BID_INCREMENT',
     eventTitle: 'EVENT_TITLE',
     designatedBeneficiary: 'DESIGNATED_BENEFICIARY',
+    beneficiaryManagerUserId: 'BENEFICIARY_MANAGER_USER_ID',
     sessionSecret: 'SESSION_SECRET',
 };
 
@@ -44,12 +45,16 @@ module.exports = (db, defaults = {}) => {
         const value = get(KEYS.designatedBeneficiary);
         return value ? JSON.parse(value) : null;
     };
+    const getBeneficiaryManager = () => db.prepare(`
+        SELECT id, name FROM users WHERE id = (SELECT value FROM config WHERE key = ?)
+    `).get(KEYS.beneficiaryManagerUserId) || null;
 
     return {
         getStatus,
         getAuctionDuration,
         getBidIncrement,
         getDesignatedBeneficiary,
+        getBeneficiaryManager,
 
         setStatus(status) {
             if (!Object.values(BAZAAR_STATUS).includes(status)) {
@@ -71,7 +76,11 @@ module.exports = (db, defaults = {}) => {
         },
 
         getAdmin() {
-            return { ...this.getPublic(), designatedBeneficiary: getDesignatedBeneficiary() };
+            return {
+                ...this.getPublic(),
+                designatedBeneficiary: getDesignatedBeneficiary(),
+                beneficiaryManager: getBeneficiaryManager(),
+            };
         },
 
         /** Partial update from the admin dashboard. Only provided fields change. */
@@ -99,6 +108,13 @@ module.exports = (db, defaults = {}) => {
                 }
                 changes.push([KEYS.designatedBeneficiary, JSON.stringify({ name, bankAccount })]);
             }
+            if (input.beneficiaryManagerUserId !== undefined) {
+                const id = input.beneficiaryManagerUserId;
+                if (id !== null && (!Number.isSafeInteger(id) || !db.prepare('SELECT 1 FROM users WHERE id = ?').get(id))) {
+                    throw badRequest('BENEFICIARY_MANAGER_INVALID', '담당자로 지정할 계정을 선택해주세요.');
+                }
+                changes.push([KEYS.beneficiaryManagerUserId, id]);
+            }
 
             if (input.startTime !== undefined) {
                 const date = new Date(input.startTime);
@@ -125,7 +141,12 @@ module.exports = (db, defaults = {}) => {
                 changes.push([KEYS.eventTitle, title]);
             }
 
-            db.transaction(() => changes.forEach(([key, value]) => set(key, value)))();
+            db.transaction(() => {
+                for (const [key, value] of changes) {
+                    if (value === null) db.prepare('DELETE FROM config WHERE key = ?').run(key);
+                    else set(key, value);
+                }
+            })();
         },
 
         /** Session signing secret. Generated once and persisted so sessions survive restarts. */

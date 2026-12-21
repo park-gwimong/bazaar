@@ -3,6 +3,7 @@ import { api, errorMessage } from '../../api';
 import { toLocalInputValue } from '../../lib/format';
 import { ConfirmModal } from '../common/Modal';
 import { useToast } from '../common/Toast';
+import Dropdown from '../common/Dropdown';
 import Form from '../common/Form';
 
 const input = 'field';
@@ -62,20 +63,29 @@ function Section({ title, description, onSave, children, saveLabel = '저장' })
 
 function BeneficiarySettings() {
     const [beneficiary, setBeneficiary] = useState(null);
+    const [users, setUsers] = useState([]);
+    const [managerId, setManagerId] = useState('');
     const [loadError, setLoadError] = useState('');
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         let active = true;
         setLoadError('');
-        api.admin.getSettings().then(({ settings }) => {
-            if (active) setBeneficiary(settings.designatedBeneficiary || { name: '', bankAccount: { bank: '', account: '', holder: '' } });
+        Promise.all([api.admin.getSettings(), api.admin.getUsers()]).then(([{ settings }, { users }]) => {
+            if (!active) return;
+            setUsers(users);
+            setManagerId(settings.beneficiaryManager?.id ?? '');
+            setBeneficiary(settings.designatedBeneficiary ?? { name: '', bankAccount: { bank: '', account: '', holder: '' } });
         }).catch((err) => { if (active) setLoadError(errorMessage(err)); });
         return () => { active = false; };
     }, [attempt]);
     if (loadError) return <div className="panel p-5 space-y-3"><h2 className="text-lg font-bold">바자회 지정 기부처</h2><p className="field-error" role="alert">{loadError}</p><button className="btn btn-secondary" onClick={() => setAttempt(attempt + 1)}>기부처 다시 불러오기</button></div>;
     if (!beneficiary) return <div className="panel p-5" role="status">바자회 지정 기부처를 불러오고 있어요...</div>;
     const setBank = (key) => (event) => setBeneficiary({ ...beneficiary, bankAccount: { ...beneficiary.bankAccount, [key]: event.target.value } });
-    return <Section title="바자회 지정 기부처" description="‘기부처에 기부’를 선택한 모든 기부자에게 공통으로 적용돼요. 기부자는 방식만 선택하면 됩니다." saveLabel="지정 기부처 저장" onSave={() => api.admin.updateSettings({ designatedBeneficiary: beneficiary })}>
+    const save = () => api.admin.updateSettings({
+        designatedBeneficiary: beneficiary,
+        beneficiaryManagerUserId: managerId ? Number(managerId) : null,
+    });
+    return <Section title="바자회 지정 기부처" description="‘기부처에 기부’를 선택한 모든 기부자에게 공통으로 적용돼요. 기부자는 방식만 선택하면 됩니다." saveLabel="지정 기부처 저장" onSave={save}>
         <div><label htmlFor="designated-name" className="field-label">지정 기부처 이름</label><input id="designated-name" className="field" value={beneficiary.name} maxLength={80} placeholder="이 바자회에서 기부할 단체명" required onChange={(event) => setBeneficiary({ ...beneficiary, name: event.target.value })} /></div>
         <div className="bg-gray-50 rounded-2xl p-4 sm:p-5 space-y-4">
             <div><h3 className="font-bold">공통 입금 계좌</h3><p className="field-help">기부처 기부 물품을 낙찰받은 참가자에게 안내할 계좌예요.</p></div>
@@ -84,6 +94,14 @@ function BeneficiarySettings() {
                 <div><label htmlFor="designated-holder" className="field-label">기부처 예금주</label><input id="designated-holder" className="field" value={beneficiary.bankAccount.holder} maxLength={30} required onChange={setBank('holder')} /></div>
             </div>
             <div><label htmlFor="designated-account" className="field-label">기부처 계좌번호</label><input id="designated-account" className="field font-mono" value={beneficiary.bankAccount.account} maxLength={40} required onChange={setBank('account')} /></div>
+        </div>
+        <div>
+            <label htmlFor="beneficiary-manager" className="field-label">기부처 담당자</label>
+            <Dropdown id="beneficiary-manager" aria-describedby="beneficiary-manager-help" value={managerId} onChange={(event) => setManagerId(event.target.value)}>
+                <option value="">지정 안 함 (운영자가 확인)</option>
+                {users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+            </Dropdown>
+            <p id="beneficiary-manager-help" className="field-help">담당자를 지정하면 기부처 계좌의 입금은 담당자만 확인할 수 있어요.</p>
         </div>
     </Section>;
 }
