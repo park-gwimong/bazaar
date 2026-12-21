@@ -23,7 +23,10 @@ export const api = {
 
     // Participant
     rename: (name) => http.put('/user/name', { name }).then(data),
-    getHistory: () => http.get('/user/history').then(data),
+    getSettlement: () => http.get('/user/settlement').then(data),
+    reportPayments: (auctionIds, reported) => http.put('/user/settlement/reports', { auctionIds, reported }).then(data),
+    confirmPayments: (auctionIds, paid) => http.put('/user/settlement/paid', { auctionIds, paid }).then(data),
+    returnPayments: (auctionIds) => http.put('/user/settlement/returns', { auctionIds }).then(data),
     getMyDonor: () => http.get('/user/donor').then(data),
     createMyDonor: (donor) => http.post('/user/donor', donor).then(data),
     updateMyDonor: (donor) => http.put('/user/donor', donor).then(data),
@@ -58,8 +61,9 @@ export const api = {
         closeAuction: (itemId) => http.post('/admin/auction/close', { itemId }).then(data),
         extendAuction: (auctionId) => http.post('/admin/auction/extend', { auctionId }).then(data),
         getUsers: () => http.get('/admin/users').then(data),
-        setUserPaid: (id, paid) => http.put(`/admin/users/${id}/paid`, { paid }).then(data),
+        setUserPaid: (id, paid, auctionIds) => http.put(`/admin/users/${id}/paid`, { paid, auctionIds }).then(data),
         setAuctionPaid: (id, paid) => http.put(`/admin/settlement/${id}/paid`, { paid }).then(data),
+        returnPayment: (auctionId) => http.put(`/admin/settlement/${auctionId}/return`).then(data),
         resetUserPin: (id) => http.post(`/admin/users/${id}/reset-pin`).then(data),
         settlementCsvUrl: '/api/admin/export/settlement.csv',
     },

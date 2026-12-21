@@ -148,6 +148,13 @@ const migrations = [
             ALTER TABLE items DROP COLUMN image_path;
         `);
     },
+
+    // 8. Existing confirmations with no recorded user were made by the admin.
+    function settlementReports(db) {
+        addColumnIfMissing(db, 'auctions', 'payment_reported_at', 'DATETIME');
+        addColumnIfMissing(db, 'auctions', 'payment_returned_at', 'DATETIME');
+        addColumnIfMissing(db, 'auctions', 'paid_by_user_id', 'INTEGER REFERENCES users(id)');
+    },
 ];
 
 function migrate(db) {

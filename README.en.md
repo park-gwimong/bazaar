@@ -28,7 +28,7 @@ The event name, people and items in the screenshots are made-up examples.
 - **Easy to run.** One Docker image and one SQLite file.
 - **Nothing to install for participants.** They join from a phone browser with a name and a 4-digit PIN.
 - **Real time.** Bids, rankings, the timer and the running donation total update on every screen at once.
-- **Covers the whole event.** Donor and item registration → auctions → winners' payment instructions, payment confirmation and a settlement sheet.
+- **Covers the whole event.** Donor and item registration → auctions → winners report transfers → recipients confirm deposits → settlement sheet.
 - **Try it without logging in.** After starting the app, open `/demo/` to practice registration, bidding and settlement with sample data.
 
 ## Features
@@ -40,7 +40,8 @@ The event name, people and items in the screenshots are made-up examples.
 - Donors register their own items with a name, starting price, category, description and photo, and can edit or delete them until they are queued for auction
 - Likes on items, a "liked items" list, and a social-style summary of who liked each item
 - Live bidding and ranking, a countdown to the event, and a server-synchronized auction timer
-- A personal history of won items with the amount and bank account for each payee
+- A personal history of won items (`/history`) with prices, payment status and the total
+- A settlement page (`/settlement`) where winners see bank details and report transfers, and recipients check deposits by buyer
 - Hall of fame: top buyers and top donors
 - Mobile layout with a bottom menu, safe-area spacing and keyboard-aware dialogs
 - A public user guide (`/guide`) and a sample walkthrough (`/demo/`) built from the same components as the real screens
@@ -48,10 +49,10 @@ The event name, people and items in the screenshots are made-up examples.
 **Organizers** (`/admin`)
 
 - Register, edit and search donors; link an existing donor to a participant account
-- Set the bazaar's designated cause and its shared bank account once in the settings
+- Set the designated cause and shared bank account, and optionally choose a registered user to manage deposits to that account
 - Register, edit and delete items, attach photos, and import items from CSV
 - Run auctions: mark the next item → start → automatic close, with +30 seconds, close now and re-auction
-- Settlement: manual payment confirmation per participant or per item, unpaid filter, settlement CSV download
+- See who confirms each deposit, filter by outstanding or reported payments, confirm eligible deposits, undo confirmations and download a settlement CSV
 - Event name, start time, auction duration and minimum bid increment
 - Reset a participant's PIN
 
@@ -97,11 +98,15 @@ To deploy on a server with HTTPS, see [deploy/README.md](deploy/README.md) (Kore
 ## Running an event
 
 1. In **settings**, save the event details, the designated cause with its shared bank account, the auction duration and the minimum increment.
-2. Share the home address. Donors and participants register themselves, and donors add their items and photos. Organizers can also register items for them or import a CSV file.
+2. Share the home address. Donors and participants register themselves, and donors add their items and photos. Organizers can also register items for them or import a CSV file. Once the person who checks the shared account has registered, you can select them as **기부처 담당자** in settings.
 3. Press **start the bazaar**. The home screen of every logged-in participant switches to the auction.
 4. For each item, mark it **next** and **start the auction**. It closes automatically when the time runs out.
-5. When everything is sold, **end the bazaar**. Winners can still see their history and the bank accounts to pay.
-6. In **participants · settlement**, compare the accounts with the actual deposits and confirm payment per item or for everyone. The app does not query banks or move money.
+5. After the last auction, **end the bazaar**. Winners can still open **정산하기** (settlement) from their history or the closing screen.
+6. Under **보낼 돈** (money to send), winners see a separate account for each donor collecting their own proceeds and one shared account for the designated cause. After transferring money through their bank, they press **입금했어요** for that account. Items move from **입금 전** (unpaid) to **확인 대기** (awaiting confirmation). Winners can cancel a report until the deposit is confirmed.
+7. Under **받을 돈** (money to receive), donors with linked accounts check deposits to their own accounts. The designated manager checks deposits to the shared account. They can confirm a deposit even without a report, or send a report back if the money has not arrived. Confirmed items show **입금 확인됨**.
+8. In **participants · settlement**, organizers handle deposits to individual donors without linked accounts, deposits to the shared account without a manager, and items with no donation method set. Bulk confirmation and undo apply only to eligible items for that buyer. The dialog shows the amounts by account and how many items were excluded.
+
+Only the current recipient or the organizer assigned by these rules can undo a confirmation. Changing the linked account or manager transfers that permission and preserves past confirmations. The app does not query banks or move money.
 
 ### CSV format
 
@@ -117,20 +122,21 @@ Tumbler,Living,Hong Gildong,5000,Brand new
 - One item is auctioned at a time.
 - The first bid must be at least the starting price; later bids must be at least **the current highest bid + the minimum increment**.
 - A bid placed within the last 5 seconds extends the deadline by 5 seconds.
-- Re-auction: a new winner replaces the previous result. If the re-auction gets no bids, the previous result stands.
+- A new winning bid in a re-auction replaces the previous result and starts unpaid. If the re-auction gets no bids, the previous result stands.
 - Totals, rankings and settlement count only the **last valid result** of each item.
 - Every bid is kept in the database (`bids` table).
 
 ## How it works
 
-- **The server is the source of truth.** On every change it broadcasts a full snapshot over WebSocket, and clients render it as is. A client that reconnects or wakes up fetches the latest state again.
+- **The server is the source of truth.** It broadcasts auction snapshots over WebSocket. Settlement updates carry no personal data and prompt each client to fetch its own records. A client that reconnects or wakes up fetches the latest state again.
+- **Settlement uses the signed-in account.** Participants read `GET /api/user/settlement` and send `PUT` requests to its `/reports`, `/paid` and `/returns` endpoints. The [API overview](README.md#api-요약) also lists the organizer endpoints and manager setting.
 - **WebSocket is receive-only.** Every action, including bidding, goes through a REST API authenticated by a session cookie, so nobody can bid under another person's name.
 - **Timers follow the server clock.** Responses carry the server time, which corrects for device clock drift.
-- **Schema changes are migrations** (`backend/src/db/migrations.js`). An existing database is upgraded automatically on start.
+- **Schema changes are migrations** (`backend/src/db/migrations.js`). Back up the database before upgrading. At startup, migration 8 adds columns for the report time, return time and confirming user. Existing confirmations keep their timestamps and appear as confirmed by the organizer.
 
 ```
-├── backend/     # Node.js + Express + Socket.IO + SQLite (models, routes, realtime, jobs, tests)
-├── frontend/    # React + Vite + Tailwind CSS (pages, components, hooks, api)
+├── backend/     # Node.js + Express + Socket.IO + SQLite (auction and settlement rules, routes, realtime, jobs, tests)
+├── frontend/    # React + Vite + Tailwind CSS (pages, payment and receipt views, hooks, API client)
 ├── deploy/      # Production Compose file, Caddyfile and deployment guide
 ├── docs/        # Screenshots
 └── Dockerfile   # Multi-stage build into a single runtime image

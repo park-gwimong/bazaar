@@ -1,6 +1,6 @@
 const { ITEM_STATUS, MAX_BID_AMOUNT } = require('../constants');
 const { badRequest, notFound, conflict } = require('../utils/errors');
-const { VALID_AUCTION_IDS } = require('./validAuctions');
+const { VALID_AUCTION_IDS, assertNoPendingReport } = require('./validAuctions');
 
 const imageUrl = (fileName) => `/uploads/${fileName}`;
 
@@ -273,14 +273,15 @@ module.exports = (db, donors) => {
          * Returns the updated item and the photo files it no longer uses.
          */
         update(id, input, images = null) {
-            const row = requireRow(id);
-            const next = parseItemInput(input);
-            const auctioned = row.status === ITEM_STATUS.RUNNING || row.status === ITEM_STATUS.CLOSED;
-            if (auctioned && next.startPrice !== row.start_price) {
-                throw conflict('ITEM_PRICE_LOCKED', '경매가 진행 중이거나 종료된 물품은 시작가를 변경할 수 없습니다.');
-            }
             const removedImages = db.transaction(() => {
+                const row = requireRow(id);
+                const next = parseItemInput(input);
+                const auctioned = row.status === ITEM_STATUS.RUNNING || row.status === ITEM_STATUS.CLOSED;
+                if (auctioned && next.startPrice !== row.start_price) {
+                    throw conflict('ITEM_PRICE_LOCKED', '경매가 진행 중이거나 종료된 물품은 시작가를 변경할 수 없습니다.');
+                }
                 const donor = resolveDonor(next);
+                if (donor.id !== row.donor_id) assertNoPendingReport(db, { itemId: id });
                 db.prepare(
                     'UPDATE items SET title = ?, start_price = ?, provider = ?, donor_id = ?, category = ?, description = ? WHERE id = ?'
                 ).run(next.title, next.startPrice, donor.name, donor.id, next.category, next.description, id);

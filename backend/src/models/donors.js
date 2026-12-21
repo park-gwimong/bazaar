@@ -1,5 +1,5 @@
 const { badRequest, conflict, notFound, forbidden } = require('../utils/errors');
-const { VALID_AUCTION_IDS } = require('./validAuctions');
+const { VALID_AUCTION_IDS, assertNoPendingReport } = require('./validAuctions');
 
 const serializeDonor = (row, designatedBeneficiary = null) => row ? {
     id: row.id,
@@ -120,10 +120,13 @@ module.exports = (db, settings) => {
             return get(result.lastInsertRowid);
         },
         update(id, input) {
-            const previous = requireDonor(id);
-            const { name, donationMode, beneficiary, bankAccount } = parseDetails(input, previous);
-            checkDuplicate(name, id);
             db.transaction(() => {
+                const previous = requireDonor(id);
+                if (input?.donationMode !== undefined && input.donationMode !== previous.donationMode) {
+                    assertNoPendingReport(db, { donorId: id });
+                }
+                const { name, donationMode, beneficiary, bankAccount } = parseDetails(input, previous);
+                checkDuplicate(name, id);
                 db.prepare(`UPDATE donors SET name = ?, donation_mode = ?, beneficiary = ?, bank_name = ?, bank_account = ?, bank_holder = ? WHERE id = ?`)
                     .run(name, donationMode, beneficiary, bankAccount.bank, bankAccount.account, bankAccount.holder, id);
                 db.prepare('UPDATE items SET provider = ? WHERE donor_id = ?').run(name, id);

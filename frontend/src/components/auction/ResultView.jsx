@@ -16,7 +16,7 @@ export default function ResultView({ result, user }) {
                 <p className="text-sm text-gray-500 mb-2">이번 경매 물품</p><h2 className="text-2xl font-bold mb-6">{item.title}</h2>
                 {winner && <dl className="space-y-4 border-t border-gray-100 pt-5"><div className="flex justify-between gap-4"><dt className="text-gray-500">낙찰자</dt><dd className="font-semibold break-all">{winner.name}{won && <span className="badge badge-blue ml-2">나</span>}</dd></div><div className="flex justify-between gap-4 items-center"><dt className="text-gray-500 shrink-0">낙찰 금액</dt><dd className="text-2xl text-primary font-bold font-mono break-all">{formatWon(auction.finalPrice)}</dd></div></dl>}
             </div>
-            {won ? <a href="/history" className="btn btn-primary mt-6">낙찰 내역과 입금 계좌 보기</a> : <p className="mt-6 text-gray-500 text-sm">다음 경매가 준비되면 자동으로 안내해 드릴게요.</p>}
+            {won ? <a href="/settlement" className="btn btn-primary mt-6">정산하기</a> : <p className="mt-6 text-gray-500 text-sm">다음 경매가 준비되면 자동으로 안내해 드릴게요.</p>}
         </Centered>
     );
 }

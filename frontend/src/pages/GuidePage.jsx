@@ -23,7 +23,7 @@ export default function GuidePage() {
             <a href="/demo" className="btn btn-primary btn-lg self-start">샘플로 먼저 체험하기<Icon name="arrow-right" size={18} /></a>
         </section>
         <div className="grid sm:grid-cols-2 gap-4 mb-10">
-            <a className="guide-role" href="#join"><span className="guide-role-icon"><Icon name="trophy" size={26} /></span><div><h2 className="font-bold text-lg">경매에 참여하고 싶어요</h2><p className="text-sm text-gray-500 mt-1">참여자 등록 → 입찰 → 낙찰 내역·입금</p></div><Icon name="arrow-right" className="shrink-0" /></a>
+            <a className="guide-role" href="#join"><span className="guide-role-icon"><Icon name="trophy" size={26} /></span><div><h2 className="font-bold text-lg">경매에 참여하고 싶어요</h2><p className="text-sm text-gray-500 mt-1">참여자 등록 → 입찰 → 낙찰 내역 → 정산하기</p></div><Icon name="arrow-right" className="shrink-0" /></a>
             <a className="guide-role" href="#donor"><span className="guide-role-icon"><Icon name="gift" size={26} /></span><div><h2 className="font-bold text-lg">물품을 기부하고 싶어요</h2><p className="text-sm text-gray-500 mt-1">기부자 등록 → 기부 방식 선택 → 물품 등록</p></div><Icon name="arrow-right" className="shrink-0" /></a>
         </div>
         <div className="guide-layout">
@@ -43,7 +43,7 @@ export default function GuidePage() {
                         <div className="panel p-5"><span className="badge badge-blue mb-3">자체 기부</span><h3 className="font-bold mb-2">기부자가 직접 기부해요</h3><p className="text-sm text-gray-600 leading-relaxed">낙찰자가 입금할 기부자 본인의 은행명·계좌번호·예금주를 입력해요. 낙찰자에게 해당 계좌가 안내돼요.</p></div>
                         <div className="panel p-5"><span className="badge badge-blue mb-3">기부처에 기부</span><h3 className="font-bold mb-2">바자회 지정 기부처로 모아요</h3><p className="text-sm text-gray-600 leading-relaxed">기부처와 공통 입금 계좌는 운영진이 정해요. 기부자는 이 방식만 선택하면 되고, 별도로 기부처나 계좌를 입력하지 않아요.</p></div>
                     </div>
-                    <p className="field-help mt-4">기부 방식과 개인 계좌는 ‘내 정보’에서 수정할 수 있어요. 계좌 정보는 공개 물품 목록에 표시되지 않아요.</p>
+                    <p className="field-help mt-4">기부 방식과 개인 계좌는 ‘내 정보’에서 수정할 수 있어요. ‘확인 대기’인 물품이 있다면 입금 알림을 먼저 처리해야 기부 방식을 바꿀 수 있어요. 계좌 정보는 공개 물품 목록에 표시되지 않아요.</p>
                 </Section>
                 <Section id="items" number="03 · 물품 준비" title="내 기부 물품을 직접 등록해요" demo="items">
                     <Steps items={[
@@ -59,12 +59,18 @@ export default function GuidePage() {
                         ['순위와 마감 결과를 확인해요', '입찰 성공이 곧 낙찰은 아니에요. 마감 때 가장 높은 입찰자가 낙찰받아요. 마감 5초 이내 입찰이 들어오면 시간이 연장될 수 있으니 끝까지 확인해주세요.'],
                     ]} />
                 </Section>
-                <Section id="payment" number="05 · 낙찰 이후" title="입금처와 확인 상태를 살펴봐요" demo="history">
+                <Section id="payment" number="05 · 낙찰 이후" title="정산하기에서 입금을 알리고 확인해요" demo="history">
                     <Steps items={[
-                        ['낙찰 내역에서 물품과 금액을 확인해요', '본인에게 낙찰된 물품과 남은 입금 총액을 볼 수 있어요. 자체 기부 물품은 기부자별 계좌로, 지정 기부처 물품은 공통 계좌로 묶여요.'],
-                        ['안내된 계좌별로 입금해요', '실제 바자회의 ‘낙찰 내역’에서 계좌와 금액을 확인하고 은행 앱 등으로 입금해주세요. 계좌가 아직 없다면 운영진에게 문의해주세요.'],
-                        ['운영진의 입금 확인을 기다려요', '운영진이 입금 내역을 대조한 뒤 ‘입금 확인됨’으로 바꿔요. 은행 거래가 자동으로 연동되는 기능은 아니며, 물품마다 확인 상태가 다를 수 있어요.'],
+                        ['낙찰 내역에서 ‘정산하기’를 눌러요', '낙찰된 물품과 합계를 살펴본 뒤 ‘정산하기’로 이동하세요. ‘보낼 돈’에서 자체 기부는 기부자별로, 기부처 기부는 공통 계좌로 모아서 볼 수 있어요.'],
+                        ['은행 앱으로 송금하고 ‘입금했어요’를 눌러요', '계좌별로 ‘입금 전’인 물품의 금액을 보내주세요. 송금한 계좌에서 ‘입금했어요’를 누르면 해당 물품이 ‘확인 대기’로 바뀌어요. 잘못 알렸다면 확인 전에 ‘알림 취소’를 눌러주세요.'],
+                        ['입금이 확인되면 ‘입금 확인됨’으로 바뀌어요', '자체 기부는 계정이 연결된 기부자가, 기부처 기부는 기부처 담당자가 확인해요. 연결된 계정이나 담당자가 없거나 기부 방식을 아직 정하지 않았다면 운영자가 확인해요.'],
                     ]} />
+                    <div className="panel p-5 mt-5">
+                        <h3 className="font-bold">자체 기부자나 기부처 담당자라면 ‘받을 돈’을 확인해요</h3>
+                        <p className="text-sm text-gray-600 mt-2 leading-relaxed">‘낙찰 내역 → 정산하기 → 받을 돈’에서 낙찰자별로 물품과 금액을 통장 내역과 대조해주세요. 입금 알림이 있으면 ‘낙찰 내역’ 메뉴에 점이 생기고, 화면 위쪽의 ‘받을 돈 확인하기’로 바로 갈 수 있어요.</p>
+                        <p className="text-sm text-gray-600 mt-2 leading-relaxed">돈이 들어왔다면 알림이 없어도 ‘입금 확인’을 누를 수 있어요. 물품이 여러 개라면 실제로 입금된 물품만 선택하고 합계를 확인해주세요. 잘못 확인한 물품은 ‘확인 취소’로 되돌리세요.</p>
+                        <p className="text-sm text-gray-600 mt-2 leading-relaxed">알림이 왔는데 입금 내역이 없다면 ‘아직 안 들어왔어요’를 눌러주세요. 알림이 여러 건이면 입금이 확인되지 않은 물품만 골라 낙찰자에게 알려주세요.</p>
+                    </div>
                 </Section>
                 <section id="faq" className="guide-section" aria-labelledby="faq-title">
                     <h2 id="faq-title" className="section-title mb-6">자주 묻는 질문</h2>
@@ -72,12 +78,22 @@ export default function GuidePage() {
                         ['PIN을 잊어버렸어요.', '운영진에게 PIN 초기화를 요청해주세요. 새 계정을 만들면 기존 계정의 낙찰 내역이나 기부자 연결이 이어지지 않아요.'],
                         ['운영진이 제 이름으로 기부자를 등록해뒀어요.', '먼저 참여자로 본인 계정을 만든 뒤 운영진에게 계정 연결을 요청해주세요. 이름이 같다는 이유만으로 자동 연결되지 않아요. 연결되면 기존 기부 물품도 확인할 수 있어요.'],
                         ['사진은 어떤 파일을 사용할 수 있나요?', 'JPG, PNG, WEBP를 사용할 수 있어요. 사진은 등록 전에 크기를 줄여 처리해요. 선택에 실패하면 다시 선택해보세요. 사진 없이도 물품을 등록할 수 있어요.'],
-                        ['입금했는데 아직 ‘입금 전’으로 보여요.', '운영진의 수동 확인이 필요해요. 입금한 계좌·금액·입금자명을 확인한 뒤 운영진에게 알려주세요.'],
-                        ['바자회가 끝나도 낙찰 내역을 볼 수 있나요?', '등록한 이름과 PIN으로 로그인하면 행사 종료 후에도 본인의 낙찰 내역과 입금 안내를 확인할 수 있어요.'],
+                        ['입금했는데 아직 ‘입금 전’으로 보여요.', '은행 거래는 자동으로 연동되지 않아요. ‘정산하기’에서 송금한 계좌의 ‘입금했어요’를 눌러주세요. 입금이 확인되지 않았다는 안내가 보이면 은행 앱에서 계좌와 금액을 다시 확인한 뒤 알려주세요.'],
+                        ['입금할 계좌가 보이지 않아요.', '‘정산하기’에 계좌 준비 중 안내가 보이면 운영진에게 문의해주세요. 계좌가 등록되면 입금을 알릴 수 있어요.'],
+                        ['바자회가 끝나도 낙찰 내역을 볼 수 있나요?', '등록한 이름과 PIN으로 로그인하면 행사 종료 후에도 ‘낙찰 내역’과 ‘정산하기’를 이용할 수 있어요.'],
                         ['샘플 체험에서 등록한 정보도 실제 행사에 반영되나요?', '샘플 체험은 연습용이에요. 실제 등록·입찰·입금은 일어나지 않아요. 페이지를 벗어나거나 새로고침하면 체험 내용이 초기화되므로 실제 참여는 Bazaar 홈에서 시작해주세요.'],
                     ].map(([question, answer]) => <details key={question}><summary>{question}<Icon name="chevronDown" size={18} className="shrink-0" /></summary><p>{answer}</p></details>)}</div>
                 </section>
-                <section className="guide-section" aria-labelledby="organizer-title"><h2 id="organizer-title" className="text-xl font-bold mb-4">운영진이라면 이렇게 준비하세요</h2><p className="text-sm text-gray-600 mb-4">관리자 화면에서 행사 정보와 지정 기부처·공통 계좌를 먼저 설정해주세요.</p><ol className="list-decimal pl-5 space-y-3 text-sm text-gray-600"><li>기부자와 물품을 확인하고, 기존 기부자는 필요한 경우 본인 계정을 연결해요.</li><li>‘운영 설정’에서 바자회를 시작하고, ‘물품 · 경매’에서 다음 순서를 정해 경매를 시작해요.</li><li>행사를 마친 뒤 ‘참가자 · 정산’에서 실제 입금 내역을 대조해 물품별 또는 전체 입금을 확인해요. 잘못 확인했다면 ‘확인 취소’로 되돌릴 수 있어요.</li></ol></section>
+                <section className="guide-section" aria-labelledby="organizer-title">
+                    <h2 id="organizer-title" className="text-xl font-bold mb-4">운영진이라면 이렇게 준비하세요</h2>
+                    <p className="text-sm text-gray-600 mb-4">관리자 화면에서 행사 정보와 지정 기부처·공통 계좌를 먼저 설정해주세요.</p>
+                    <ol className="list-decimal pl-5 space-y-3 text-sm text-gray-600">
+                        <li>기부자와 물품을 확인하고, 기존 기부자는 필요한 경우 본인 계정을 연결해요.</li>
+                        <li>‘운영 설정 → 바자회 지정 기부처’의 ‘기부처 담당자’에서 공통 계좌를 확인할 사람의 계정을 고르고 ‘지정 기부처 저장’을 눌러요. 지정한 담당자만 입금을 확인할 수 있어요. 운영자가 확인하려면 ‘지정 안 함 (운영자가 확인)’을 선택하세요.</li>
+                        <li>‘운영 설정’에서 바자회를 시작하고, ‘물품 · 경매’에서 다음 순서를 정해 경매를 시작해요.</li>
+                        <li>‘참가자 · 정산’에서 ‘확인 대기만 보기’로 입금 알림을 찾아보세요. 운영자가 확인할 물품만 통장 내역과 대조해 ‘입금 확인’을 눌러요. ‘전체 입금 확인’과 ‘전체 확인 취소’에서도 기부자나 담당자가 확인할 물품은 빠져요.</li>
+                    </ol>
+                </section>
                 <div className="learning-invite mb-4"><div><h2 className="font-bold text-lg">이제, 나눔에 함께해볼까요?</h2><p className="text-sm text-gray-500 mt-1">연습이 더 필요하다면 샘플 체험부터 시작해보세요.</p></div><div className="flex flex-wrap gap-2"><a href="/demo" className="btn btn-secondary">샘플 체험</a><a href="/#join" className="btn btn-primary">Bazaar에서 참여하기</a></div></div>
             </div>
         </div>

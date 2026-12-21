@@ -11,11 +11,36 @@ module.exports = ({ models, broadcaster, imageStore }) => {
         const name = models.users.rename(req.session.userId, (req.body || {}).name);
         // Names appear in the live leaderboard, so refresh it for everyone.
         broadcaster.auction();
+        broadcaster.settlement();
         res.json({ user: { id: req.session.userId, name } });
     });
 
     router.get('/history', (req, res) => {
         res.json({ history: models.settlement.userHistory(req.session.userId) });
+    });
+
+    router.get('/settlement', (req, res) => {
+        res.json(models.settlement.userSettlement(req.session.userId));
+    });
+
+    router.put('/settlement/reports', (req, res) => {
+        const { auctionIds, reported } = req.body || {};
+        const result = models.settlement.reportPayments(req.session.userId, auctionIds, reported);
+        broadcaster.settlement();
+        res.json(result);
+    });
+
+    router.put('/settlement/paid', (req, res) => {
+        const { auctionIds, paid } = req.body || {};
+        const result = models.settlement.confirmPayments(req.session.userId, auctionIds, paid);
+        broadcaster.settlement();
+        res.json(result);
+    });
+
+    router.put('/settlement/returns', (req, res) => {
+        const result = models.settlement.returnPayments(req.session.userId, (req.body || {}).auctionIds);
+        broadcaster.settlement();
+        res.json(result);
     });
 
     router.get('/donor', (req, res) => {

@@ -141,7 +141,13 @@ test('self-registered items retain the normal auction, donor destination and set
     const history = (await buyer('GET', '/api/user/history')).data.history;
     assert.equal(history[0].provider, '물품 기부자');
     assert.deepEqual(history[0].donor.bankAccount, bankAccount);
-    await admin('PUT', `/api/admin/settlement/${auction.id}/paid`, { paid: true });
+    const blocked = await admin('PUT', `/api/admin/settlement/${auction.id}/paid`, { paid: true });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.data.code, 'CONFIRMER_REQUIRED');
+    assert.equal((await buyer('GET', '/api/user/history')).data.history[0].paid, false);
+    const confirmed = await donorClient('PUT', '/api/user/settlement/paid', { auctionIds: [auction.id], paid: true });
+    assert.equal(confirmed.status, 200);
+    assert.deepEqual(confirmed.data, { updated: 1 });
     assert.equal((await buyer('GET', '/api/user/history')).data.history[0].paid, true);
     assert.equal((await donorClient('GET', '/api/user/items')).data.items[0].bankAccount, undefined);
 });

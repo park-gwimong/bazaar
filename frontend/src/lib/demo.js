@@ -11,11 +11,12 @@ export const DEMO_ITEMS = [
 export function createDemoAuction() {
     return { id: 'demo-auction', endsAt: null, closed: false, bids: [{ userId: 2, userName: '샘플 서연', amount: 20000 }, { userId: 3, userName: '샘플 도윤', amount: 18000 }] };
 }
+const unpaid = { status: 'UNPAID', paid: false, returned: false, canReport: true };
 export function createDemoWins() {
     return [
-        { auctionId: 'sample-book', title: '주말을 위한 책 세트', provider: DEMO_DONOR.name, donor: DEMO_DONOR, finalPrice: 12000, paid: false, endTime: '2026-12-01T05:00:00Z' },
-        { auctionId: 'sample-mug', title: '파란 머그컵', provider: beneficiary.name, donor: beneficiary, finalPrice: 7000, paid: false, endTime: '2026-12-01T05:05:00Z' },
-        { auctionId: 'sample-bag', title: '가벼운 에코백', provider: '샘플 지우', donor: { ...beneficiary, id: 12, name: '샘플 지우' }, finalPrice: 8000, paid: true, endTime: '2026-12-01T05:10:00Z' },
+        { ...unpaid, confirmerRole: 'DONOR', auctionId: 'sample-book', title: '주말을 위한 책 세트', provider: DEMO_DONOR.name, donor: DEMO_DONOR, finalPrice: 12000, endTime: '2026-12-01T05:00:00Z' },
+        { ...unpaid, confirmerRole: 'MANAGER', auctionId: 'sample-mug', title: '파란 머그컵', provider: beneficiary.name, donor: beneficiary, finalPrice: 7000, endTime: '2026-12-01T05:05:00Z' },
+        { status: 'PAID', paid: true, returned: false, canReport: false, confirmerRole: 'MANAGER', auctionId: 'sample-bag', title: '가벼운 에코백', provider: '샘플 지우', donor: { ...beneficiary, id: 12, name: '샘플 지우' }, finalPrice: 8000, endTime: '2026-12-01T05:10:00Z' },
     ];
 }
 export function placeDemoBid(auction, amount, now = Date.now()) {
@@ -28,5 +29,5 @@ export function placeDemoBid(auction, amount, now = Date.now()) {
 }
 export function demoWinning(auction) {
     if (auction.bids[0]?.userId !== DEMO_USER.id) return null;
-    return { auctionId: auction.id, title: DEMO_ITEMS[0].title, provider: beneficiary.name, donor: beneficiary, finalPrice: auction.bids[0].amount, paid: false, endTime: new Date().toISOString() };
+    return { ...unpaid, confirmerRole: 'MANAGER', auctionId: auction.id, title: DEMO_ITEMS[0].title, provider: beneficiary.name, donor: beneficiary, finalPrice: auction.bids[0].amount, endTime: new Date().toISOString() };
 }

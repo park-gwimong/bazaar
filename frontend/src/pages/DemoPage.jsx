@@ -10,6 +10,7 @@ import { useToast } from '../components/common/Toast';
 import ItemCard from '../components/landing/ItemCard';
 import LiveAuction from '../components/auction/LiveAuction';
 import HistorySummary from '../components/auction/HistorySummary';
+import PaySection from '../components/auction/PaySection';
 import { formatWon } from '../lib/format';
 import { DEMO_DONOR, DEMO_ITEMS, DEMO_RULES, DEMO_USER, createDemoAuction, createDemoWins, placeDemoBid, demoWinning } from '../lib/demo';
 
@@ -89,6 +90,12 @@ function DemoExperience() {
         setLastEvent(null);
         setShowPaid(false);
     };
+    const report = async (auctionIds, reported) => {
+        setWins((current) => current.map((win) => auctionIds.includes(win.auctionId)
+            ? { ...win, status: reported ? 'REPORTED' : 'UNPAID' }
+            : win));
+    };
+    const previewWins = showPaid ? wins.map((win) => ({ ...win, status: 'PAID', paid: true, canReport: false })) : wins;
     return <>
         <nav className="demo-navigation" aria-label="샘플 체험 순서">{steps.map(([id, label, icon], index) => <a key={id} href={`#${id}`} aria-current={step === id ? 'step' : undefined}><span className="demo-step-index">{index + 1}</span><span>{label}</span><Icon name={icon} size={18} className="hidden sm:block" /></a>)}</nav>
         <div className="demo-stage">
@@ -108,9 +115,14 @@ function DemoExperience() {
             </section>
             <section id="history" hidden={step !== 'history'} aria-labelledby="history-title">
                 <h2 id="history-title" tabIndex={-1} className="section-title">낙찰 후 입금 안내를 확인해요</h2><p className="section-description mb-6">가상 낙찰 내역이에요. 직접 낙찰받은 샘플 물품도 여기에 추가돼요.</p>
-                <div className="panel p-5 mb-7"><p className="font-bold mb-2">운영진의 입금 확인 전후를 비교해보세요</p><p className="text-sm text-gray-600 mb-4">실제 입금 확인은 운영진이 해요. 여기서는 확인 상태만 바꿔보는 예시예요.</p><fieldset className="flex flex-wrap gap-5"><legend className="sr-only">입금 확인 예시 상태</legend>{[[false, '확인 전 · 일부 입금'], [true, '운영진이 모두 확인한 후']].map(([value, label]) => <label key={label} className="inline-flex items-center gap-2 cursor-pointer min-h-11"><input type="radio" name="demo-payment" checked={showPaid === value} onChange={() => setShowPaid(value)} className="accent-primary" /><span className="text-sm font-semibold">{label}</span></label>)}</fieldset></div>
-                <HistorySummary sample history={showPaid ? wins.map((win) => ({ ...win, paid: true })) : wins} />
-                <div className="demo-next"><p>실제 계좌와 입금액은 본인의 <strong>낙찰 내역</strong>에서 확인해주세요.</p><a href="/guide#payment" className="btn btn-soft">입금 방법 자세히 보기<Icon name="arrow-right" size={17} /></a></div>
+                <div className="panel p-5 mb-7">
+                    <p className="font-bold mb-2">‘입금했어요’를 눌러보고 입금 확인 전후를 비교해보세요</p>
+                    <p className="text-sm text-gray-600 mb-4">자체 기부는 기부자가, 기부처 기부는 담당자가 확인해요. 연결된 기부자 계정이나 담당자가 없으면 운영진이 확인해요.</p>
+                    <fieldset className="flex flex-wrap gap-5"><legend className="sr-only">입금 확인 예시 상태</legend>{[[false, '확인 전 · 일부 입금'], [true, '받는 분이 모두 확인한 후']].map(([value, label]) => <label key={label} className="inline-flex items-center gap-2 cursor-pointer min-h-11"><input type="radio" name="demo-payment" checked={showPaid === value} onChange={() => setShowPaid(value)} className="accent-primary" /><span className="text-sm font-semibold">{label}</span></label>)}</fieldset>
+                </div>
+                <HistorySummary sample history={previewWins} />
+                <PaySection sample wins={previewWins} onReport={report} />
+                <div className="demo-next"><p>실제 계좌와 입금액은 <strong>정산하기</strong>에서 확인해주세요.</p><a href="/guide#payment" className="btn btn-soft">입금 방법 자세히 보기<Icon name="arrow-right" size={17} /></a></div>
             </section>
         </div>
     </>;

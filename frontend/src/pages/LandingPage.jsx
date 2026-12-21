@@ -42,8 +42,8 @@ export default function LandingPage({ state, onEntered }) {
                             </>
                         )}
                         {state.currentUser ? <div className="mt-5 space-y-3">
-                            <p className="text-sm text-gray-500">{scheduled ? '기부 물품을 둘러보고 나눔을 준비해보세요. 기부자는 행사 전에도 물품을 직접 등록할 수 있어요.' : ended ? '낙찰 내역에서 입금할 금액과 계좌, 입금 확인 상태를 확인해주세요.' : '경매가 진행 중이에요. 마음에 드는 물품에 입찰하고 나눔에 함께해요.'}</p>
-                            <a className="btn btn-primary btn-lg w-full" href={scheduled ? '/items/mine' : ended ? '/history' : '/auction'}>{scheduled ? '내 기부 물품 · 등록' : ended ? '내 낙찰 내역 보기' : '지금 경매 참여하기'}<Icon name="arrow-right" size={19} /></a>
+                            <p className="text-sm text-gray-500">{scheduled ? '기부 물품을 둘러보고 나눔을 준비해보세요. 기부자는 행사 전에도 물품을 직접 등록할 수 있어요.' : ended ? '‘정산하기’에서 입금할 금액과 계좌, 입금 확인 상태를 확인해주세요.' : '경매가 진행 중이에요. 마음에 드는 물품에 입찰하고 나눔에 함께해요.'}</p>
+                            <a className="btn btn-primary btn-lg w-full" href={scheduled ? '/items/mine' : ended ? '/settlement' : '/auction'}>{scheduled ? '내 기부 물품 · 등록' : ended ? '정산하기' : '지금 경매 참여하기'}<Icon name="arrow-right" size={19} /></a>
                             <a href="/items" className="btn btn-secondary w-full">기부 물품 둘러보기</a>
                         </div> : <div className="mt-5">
                             <p className="text-sm text-gray-500 mb-5">{ended ? '등록한 계정으로 낙찰 내역을 확인하세요.' : '이름과 숫자 4자리 PIN으로 간편하게 등록해요.'}</p>
@@ -79,7 +79,7 @@ export default function LandingPage({ state, onEntered }) {
                         {[
                             ['user', '기부자·참여자 직접 등록', '이름과 PIN으로 미리 등록해요. 기부자는 기부 방식을 선택해주세요.'],
                             ['gift', '마음에 드는 물품에 입찰', '경매가 시작되면 남은 시간을 확인하고 원하는 금액을 입력해요.'],
-                            ['heart', '낙찰의 기쁨을 나눔으로', '내 낙찰 내역에서 금액과 입금 계좌를 확인할 수 있어요.'],
+                            ['heart', '낙찰의 기쁨을 나눔으로', '‘정산하기’에서 금액과 입금 계좌를 확인할 수 있어요.'],
                         ].map(([icon, title, description]) => <div key={icon} className="flex items-start gap-4"><span className="w-11 h-11 bg-white rounded-2xl text-primary flex items-center justify-center shrink-0"><Icon name={icon} /></span><div><h3 className="font-semibold mb-1">{title}</h3><p className="text-sm text-gray-500 leading-relaxed">{description}</p></div></div>)}
                     </div>
                 </section>
