@@ -1,9 +1,9 @@
 import React from 'react';
 
 /** A native vector illustration, independent of remote images and brand assets. */
-export default function GiftIllustration() {
+export default function GiftIllustration({ className = 'hero-art' }) {
     return (
-        <svg viewBox="0 0 240 220" fill="none" aria-hidden="true" className="hero-art">
+        <svg viewBox="0 0 240 220" fill="none" aria-hidden="true" className={className}>
             <ellipse cx="124" cy="192" rx="79" ry="12" fill="#e5e8eb" />
             <g transform="rotate(-8 120 120)">
                 <rect x="55" y="93" width="137" height="96" rx="18" fill="#3182f6" />

@@ -197,6 +197,15 @@
 .hero-art { position: absolute; width: 200px; right: 0; bottom: -20px; pointer-events: none; }
 .entry-panel { padding: 30px; box-shadow: 0 8px 30px rgb(25 31 40 / .035); }
 .countdown-clock { font-size: clamp(1.75rem, 3.5vw, 2.25rem); line-height: 1.4; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.invitation { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; max-width: 920px; margin-inline: auto; padding: 26px clamp(12px, 5vw, 22px); border-radius: var(--radius-panel); background: var(--primary-soft); text-align: center; }
+.invitation-art { grid-row: 1; width: 128px; margin: 0 auto 4px; }
+.invitation-art ellipse { fill: #cfe2f8; }
+.countdown-value { font-size: clamp(2rem, 11vw, 4.25rem); line-height: 1.2; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+@media (min-width: 768px) {
+    .invitation { grid-template-columns: minmax(0, 1fr) min(25vw, 250px); gap: 24px; padding: 44px min(4.8vw, 48px); text-align: left; }
+    .invitation-art { grid-row: auto; width: 100%; margin: 0; }
+    .countdown-value { font-size: clamp(3rem, 6.5vw, 4.25rem); }
+}
 .donation-note { display: flex; align-items: center; gap: 16px; padding: 22px 26px; border-radius: 20px; background: var(--primary-soft); }
 .catalog { padding-block: 60px; }
 .item-card { display: flex; flex-direction: column; min-width: 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }

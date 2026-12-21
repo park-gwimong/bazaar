@@ -57,14 +57,16 @@ export function AccountModal({ initialMode = 'LOGIN', ended = false, designatedB
     </Modal>;
 }
 
-export default function EnterForm({ ended, designatedBeneficiaryName, onEntered }) {
+export default function EnterForm({ compact = false, ended, designatedBeneficiaryName, onEntered }) {
     const [mode, setMode] = useState(null);
-    return <div className="space-y-3">
+    return <div className={compact ? 'grid gap-2.5 md:grid-cols-3' : 'space-y-3'}>
         {!ended && <>
             <button className="btn btn-primary btn-lg w-full" onClick={() => setMode('PARTICIPANT')}><Icon name="user" size={20} />참여자로 등록하기</button>
             <button className="btn btn-soft btn-lg w-full" onClick={() => setMode('DONOR')}><Icon name="gift" size={20} />기부자로 등록하기</button>
-            <p className="text-sm text-gray-500 text-center">기부자도 같은 계정으로 경매에 참여할 수 있어요.</p>
-            <p className="entry-divider"><span>이미 등록했나요?</span></p>
+            {!compact && <>
+                <p className="text-sm text-gray-500 text-center">기부자도 같은 계정으로 경매에 참여할 수 있어요.</p>
+                <p className="entry-divider"><span>이미 등록했나요?</span></p>
+            </>}
         </>}
         <button className={`btn btn-lg w-full ${ended ? 'btn-primary' : 'btn-outline'}`} onClick={() => setMode('LOGIN')}>{ended ? '등록한 계정으로 로그인' : '로그인하기'}<Icon name="arrow-right" size={19} /></button>
         {mode && <AccountModal key={mode} initialMode={mode} ended={ended} designatedBeneficiaryName={designatedBeneficiaryName} onEntered={onEntered} onClose={() => setMode(null)} />}
