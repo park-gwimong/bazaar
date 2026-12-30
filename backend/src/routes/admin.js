@@ -7,6 +7,7 @@ const { safeEqual } = require('../utils/crypto');
 const { unauthorized, conflict, tooManyRequests } = require('../utils/errors');
 
 const paymentLabels = { PAID: '입금 완료', REPORTED: '확인 대기', PARTIAL: '일부 입금', UNPAID: '미입금' };
+const itemPaymentLabels = { UNPAID: '입금 전', REPORTED: '확인 대기', PAID: '입금 확인됨' };
 const formatPayment = (item) => {
     if (item.status === 'PAID') return `입금 확인 (${item.paidAt} · ${item.confirmedBy ?? '운영자'})`;
     if (item.status === 'REPORTED') return `확인 대기 (${item.reportedAt})`;
@@ -156,6 +157,10 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
         res.json({ users: models.settlement.userSummaries() });
     });
 
+    router.get('/beneficiary', (req, res) => {
+        res.json(models.settlement.beneficiaryReport());
+    });
+
     router.put('/users/:id/paid', (req, res) => {
         const { paid, auctionIds } = req.body || {};
         const updated = models.settlement.setUserPaid(Number(req.params.id), paid, auctionIds);
@@ -178,6 +183,19 @@ module.exports = ({ config, models, broadcaster, imageStore }) => {
     router.post('/users/:id/reset-pin', (req, res) => {
         models.users.resetPin(Number(req.params.id));
         res.json({ success: true });
+    });
+
+    router.get('/export/beneficiary.csv', (req, res) => {
+        const { items } = models.settlement.beneficiaryReport();
+        const rows = items.map((item) => [
+            item.title, item.provider, item.buyerName, item.price, itemPaymentLabels[item.status],
+            item.reportedAt, item.paidAt, item.status === 'PAID' ? item.confirmedBy ?? '운영자' : '',
+        ]);
+        const csv = toCsv(['물품', '기부자', '낙찰자', '금액', '상태', '입금 알림 시각', '입금 확인 시각', '확인한 사람'], rows);
+
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="beneficiary.csv"');
+        res.send(csv);
     });
 
     router.get('/export/settlement.csv', (req, res) => {

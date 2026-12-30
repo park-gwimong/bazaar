@@ -373,6 +373,10 @@ button.like-button:focus-visible { outline: 2px solid rgb(var(--color-primary));
 @media (max-width: 899px) {
   .item-detail { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
+@media (max-width: 479px) {
+  .admin-tabs { gap: 6px; justify-content: space-between; }
+  .admin-tab { flex-shrink: 0; min-width: 44px; font-size: 14px; }
+}
 @media (max-width: 380px) {
   .hero-art { width: 112px; right: -12px; bottom: 0; }
   .hero-title { font-size: 2rem; }

@@ -92,6 +92,7 @@ export default function GuidePage() {
                         <li>‘운영 설정 → 바자회 지정 기부처’의 ‘기부처 담당자’에서 공통 계좌를 확인할 사람의 계정을 고르고 ‘지정 기부처 저장’을 눌러요. 지정한 담당자만 입금을 확인할 수 있어요. 운영자가 확인하려면 ‘지정 안 함 (운영자가 확인)’을 선택하세요.</li>
                         <li>‘운영 설정’에서 바자회를 시작하고, ‘물품 · 경매’에서 다음 순서를 정해 경매를 시작해요.</li>
                         <li>‘참가자 · 정산’에서 ‘확인 대기만 보기’로 입금 알림을 찾아보세요. 운영자가 확인할 물품만 통장 내역과 대조해 ‘입금 확인’을 눌러요. ‘전체 입금 확인’과 ‘전체 확인 취소’에서도 기부자나 담당자가 확인할 물품은 빠져요.</li>
+                        <li>‘기부처’에서 지정 기부처의 낙찰 총액과 입금 상태별 금액을 확인해요. ‘기부 내역 내려받기 (CSV)’를 누르면 필터와 관계없이 낙찰자 이름이 포함된 전체 내역을 받아요.</li>
                     </ol>
                 </section>
                 <div className="learning-invite mb-4"><div><h2 className="font-bold text-lg">이제, 나눔에 함께해볼까요?</h2><p className="text-sm text-gray-500 mt-1">연습이 더 필요하다면 샘플 체험부터 시작해보세요.</p></div><div className="flex flex-wrap gap-2"><a href="/demo" className="btn btn-secondary">샘플 체험</a><a href="/#join" className="btn btn-primary">Bazaar에서 참여하기</a></div></div>

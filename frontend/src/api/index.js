@@ -61,10 +61,12 @@ export const api = {
         closeAuction: (itemId) => http.post('/admin/auction/close', { itemId }).then(data),
         extendAuction: (auctionId) => http.post('/admin/auction/extend', { auctionId }).then(data),
         getUsers: () => http.get('/admin/users').then(data),
+        getBeneficiaryReport: () => http.get('/admin/beneficiary').then(data),
         setUserPaid: (id, paid, auctionIds) => http.put(`/admin/users/${id}/paid`, { paid, auctionIds }).then(data),
         setAuctionPaid: (id, paid) => http.put(`/admin/settlement/${id}/paid`, { paid }).then(data),
         returnPayment: (auctionId) => http.put(`/admin/settlement/${auctionId}/return`).then(data),
         resetUserPin: (id) => http.post(`/admin/users/${id}/reset-pin`).then(data),
         settlementCsvUrl: '/api/admin/export/settlement.csv',
+        beneficiaryCsvUrl: '/api/admin/export/beneficiary.csv',
     },
 };
