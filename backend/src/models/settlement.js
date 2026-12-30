@@ -64,8 +64,9 @@ const requireUnconfirmed = (win) => {
 
 /** Totals, rankings and payment tracking. Everything here is based on valid auctions only. */
 module.exports = (db, settings) => {
-    const validWins = ({ ids, userId, manager = settings.getBeneficiaryManager() } = {}) => {
-        const beneficiary = settings.getDesignatedBeneficiary();
+    const validWins = ({
+        ids, userId, manager = settings.getBeneficiaryManager(), beneficiary = settings.getDesignatedBeneficiary(),
+    } = {}) => {
         const params = [];
         let filter = '';
         if (ids) {
@@ -210,6 +211,25 @@ module.exports = (db, settings) => {
             const wins = selectedWins(auctionIds, isConfirmer(userId));
             return { updated: updateAll(wins, returnPayment) };
         }),
+
+        beneficiaryReport() {
+            const beneficiary = settings.getDesignatedBeneficiary();
+            const manager = settings.getBeneficiaryManager();
+            const totals = { total: 0, paid: 0, reported: 0, unpaid: 0 };
+            const items = [];
+            for (const win of validWins({ beneficiary, manager })) {
+                if (win.donation_mode !== 'BENEFICIARY') continue;
+                totals.total += win.final_price;
+                totals[win.status.toLowerCase()] += win.final_price;
+                items.push({
+                    ...itemDetails(win),
+                    buyerName: win.buyer_name,
+                    price: win.final_price,
+                    confirmedBy: win.confirmed_by,
+                });
+            }
+            return { beneficiary: beneficiary?.name ?? null, manager, totals, items };
+        },
 
         /** Admin: every participant with what they won, owe and have paid. Highest total first. */
         userSummaries() {

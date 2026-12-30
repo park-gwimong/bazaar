@@ -61,6 +61,7 @@ React 프론트엔드와 Node.js 서버를 하나의 앱 이미지로 실행하�
 - 물품 등록·수정·삭제, 사진 첨부, CSV 일괄 등록
 - 경매 진행: 다음 순서 지정 → 시작 → 자동 마감 (+30초 연장, 즉시 종료, 재경매)
 - **참가자 · 정산**에서 물품별 확인자와 처리 내역 조회, 운영자 담당 건의 입금 확인·취소와 알림 되돌리기, 미입금자·확인 대기 필터, 정산표 CSV 내려받기
+- **기부처**에서 바자회 지정 기부처의 낙찰 총액과 입금 상태별 금액 조회, 물품별 내역 필터링과 전체 CSV 내려받기
 - 행사명·시작 시간·경매 시간·최소 인상폭 설정
 - 참가자 PIN 초기화
 
@@ -130,6 +131,7 @@ HTTPS를 붙여 서버에 배포하는 방법과 운영 명령은 [deploy/README
 6. 낙찰자는 **낙찰 내역 → 정산하기 → 보낼 돈**에서 자체 기부는 기부자별 계좌로, 기부처 기부는 공통 계좌로 모아 봅니다. 은행 앱에서 계좌별로 송금한 뒤 **입금했어요**를 누르면 해당 계좌의 **입금 전** 물품이 **확인 대기**로 바뀝니다. 보낼 금액에는 입금 전 물품만 포함됩니다. 확인 전까지 **알림 취소**가 가능합니다.
 7. 자체 기부는 계정이 연결된 기부자가, 기부처 기부는 담당자가 **정산하기 → 받을 돈**에서 낙찰자별로 통장 내역을 대조합니다. 알림이 없어도 **입금 확인**을 할 수 있습니다. 물품이 여러 개라면 실제로 입금된 물품만 선택하고 합계를 확인하세요. 선택한 물품만 **입금 확인됨**으로 바뀝니다. 알림이 왔지만 입금이 보이지 않으면 **아직 안 들어왔어요**에서 해당 물품만 골라 낙찰자에게 송금 내역 확인을 요청합니다.
 8. 운영자는 **참가자 · 정산**에서 계정이 연결되지 않은 자체 기부, 담당자가 없는 기부처 기부, 기부 방식이 미설정인 건을 처리합니다. 참가자별 **전체 입금 확인**과 **전체 확인 취소**는 운영자가 처리할 수 있는 건에만 적용됩니다. 팝업에서 계좌별 금액과 제외 건수를 확인하세요. 정산표에는 확인 대기 중인 물품의 알림 시각, 확인된 물품의 확인 시각과 확인한 사람, 기부 방식·계좌·미입금액이 표시됩니다. 미입금액에는 확인 대기 금액도 포함됩니다.
+9. **기부처**에서 지정 기부처로 모인 낙찰 총액과 **입금 확인**, **확인 대기**, **입금 전** 금액을 확인합니다. 상태로 목록을 걸러도 합계와 **기부 내역 내려받기 (CSV)**는 전체 기준입니다. CSV에는 낙찰자 이름이 포함되며 계좌 정보는 빠집니다. 기부자의 현재 기부 방식을 기준으로 하므로 입금 확인 뒤 방식을 바꾸면 집계도 달라집니다.
 
 입금은 현재 확인자만 확인·취소할 수 있습니다. 계정 연결이나 담당자를 바꾸면 기존 기록은 유지되고 권한이 넘어갑니다. **확인 취소**를 누르면 입금 알림이 있던 물품은 확인 대기, 없던 물품은 입금 전으로 돌아갑니다. 확인 대기 중에는 해당 기부자의 기부 방식과 해당 물품의 기부자를 바꿀 수 없습니다. 앱은 은행 거래를 자동 조회하거나 송금하지 않습니다.
 
@@ -203,7 +205,7 @@ name,category,donator,start_price,description
 │           ├── landing/      # 등록·로그인 폼, 물품 카드, 선물 일러스트
 │           ├── auction/      # 입찰, 낙찰 내역, 보낼 돈·받을 돈, 본인 물품, 프로필, 랭킹
 │           ├── learning/     # 사용자 가이드·샘플 체험 공통 화면
-│           └── admin/        # 기부자, 물품·경매, 참가자·정산, 운영 설정
+│           └── admin/        # 물품·경매, 기부자, 참가자·정산, 기부처, 운영 설정
 ├── docs/screenshots/         # README용 화면 캡처
 ├── deploy/                   # 운영 Compose, Caddyfile, 환경 예시, 배포·백업 안내
 ├── .github/                  # CI·배포·릴리스 워크플로, 이슈·PR 양식, Dependabot
@@ -239,9 +241,11 @@ name,category,donator,start_price,description
 | 본인 정산 | `GET /api/user/settlement` · `PUT /api/user/settlement/reports` (입금 알림·취소) · `PUT /api/user/settlement/paid` (확인·취소) · `PUT /api/user/settlement/returns` (되돌리기) |
 | 관리자 | `POST /api/admin/login` · `PUT /api/admin/bazaar/status` · `GET /api/admin/settings` · `PUT /api/admin/settings` · `/api/admin/donors…` · `/api/admin/items…` · `/api/admin/auction/{standby,start,close,extend}` · `POST /api/admin/users/:id/reset-pin` |
 | 관리자 정산 | `GET /api/admin/users` · `PUT /api/admin/users/:id/paid` · `PUT /api/admin/settlement/:auctionId/paid` · `PUT /api/admin/settlement/:auctionId/return` · `GET /api/admin/export/settlement.csv` |
+| 관리자 기부처 조회 | `GET /api/admin/beneficiary` · `GET /api/admin/export/beneficiary.csv` |
 
 - 본인 정산 조회는 `pay`, `receive`, `isConfirmer`, `pendingCount`를 반환합니다. 변경할 낙찰 ID 목록을 `auctionIds`(1~200개)로 보냅니다. 알림에는 `reported`, 확인에는 `paid`를 함께 보내며 취소할 때는 값을 `false`로 지정합니다. 되돌리기는 `auctionIds`만 보냅니다.
 - 관리자 전체 확인·취소는 `paid`와 팝업을 열 때의 대상 `auctionIds`를 보냅니다. API에서 목록을 생략하면 해당 참가자의 운영자 담당 건 전체에 적용합니다. 권한이 없는 물품을 섞어 보내면 전체 요청이 거절됩니다.
+- 기부처 조회는 기부처 이름(`beneficiary`), 담당자(`manager`), 전체·상태별 금액(`totals`), 기부처 기부 물품의 유효 낙찰 내역(`items`)을 반환합니다. 기부처나 담당자가 미설정이면 해당 값은 `null`이며 내역은 그대로 조회됩니다.
 - 운영 설정은 `designatedBeneficiary`와 `beneficiaryManager`(계정의 `id`·`name` 또는 `null`)를 따로 반환합니다. 지정 기부처 저장 시 `designatedBeneficiary`와 `beneficiaryManagerUserId`를 함께 보냅니다. 담당자 ID를 생략하면 유지하고 `null`이면 해제합니다.
 
 WebSocket 이벤트(서버 → 클라이언트): `auction:snapshot`, `settings:update`, `settlement:update` (개인정보 없이 정산 내역 재조회 안내), `items:update` (공개·본인·관리자 물품 목록 재조회 안내)

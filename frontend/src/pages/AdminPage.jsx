@@ -3,6 +3,7 @@ import { api, errorMessage } from '../api';
 import ItemsTab from '../components/admin/ItemsTab';
 import SettingsTab from '../components/admin/SettingsTab';
 import UsersTab from '../components/admin/UsersTab';
+import BeneficiaryTab from '../components/admin/BeneficiaryTab';
 import DonorsTab from '../components/admin/DonorsTab';
 import Icon from '../components/common/Icon';
 import { useToast } from '../components/common/Toast';
@@ -12,6 +13,7 @@ const TABS = [
     { key: 'ITEMS', label: '물품 · 경매', title: '나눔을 준비하고, 경매를 진행해요', description: '기부 물품을 등록하고 다음 경매를 준비하세요.' },
     { key: 'DONORS', label: '기부자', title: '나눔을 시작한 분들을 기억해요', description: '기부자마다 기부 방식을 정하고, 자체 기부 계좌를 등록하세요.' },
     { key: 'USERS', label: '참가자 · 정산', title: '모인 마음을 한눈에 확인해요', description: '참가자의 낙찰 내역과 입금 현황을 관리하세요.' },
+    { key: 'BENEFICIARY', label: '기부처', title: '기부처에 전할 마음을 모아봐요', description: '바자회 지정 기부처의 낙찰·입금 내역을 확인하세요.' },
     { key: 'SETTINGS', label: '운영 설정', title: '우리 바자회를 준비해요', description: '행사 정보와 지정 기부처, 경매 규칙을 설정하세요.' },
 ];
 const STATUS = {
@@ -49,6 +51,7 @@ export default function AdminPage({ state, refresh }) {
                 {activeTab === 'ITEMS' && <ItemsTab state={state} />}
                 {activeTab === 'DONORS' && <DonorsTab />}
                 {activeTab === 'USERS' && <UsersTab state={state} />}
+                {activeTab === 'BENEFICIARY' && <BeneficiaryTab state={state} />}
                 {activeTab === 'SETTINGS' && <SettingsTab state={state} />}
             </main>
         </div>

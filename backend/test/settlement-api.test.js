@@ -20,9 +20,9 @@ async function setup(t) {
         return { client, user: result.data.user };
     };
     const { client: buyer, user } = await register('낙찰자');
-    const win = (donorId, title = '머그컵') => {
+    const win = (donorId, title = '머그컵', price = 2000) => {
         const { auction } = startAuction(models, { donorId, title });
-        models.auctions.placeBid(auction.id, user.id, 2000);
+        models.auctions.placeBid(auction.id, user.id, price);
         models.auctions.close(auction.id);
         return auction.id;
     };
@@ -158,6 +158,92 @@ test('public responses never include the manager or accounts', async (t) => {
         assert.equal(result.status, 200);
         assert.doesNotMatch(JSON.stringify(result.data), /비공개 담당자|beneficiaryManager|bankAccount|SHARED-5678|SELF-1234|confirmer/i);
     }
+});
+
+test('beneficiary report lists only designated-beneficiary wins with totals', async (t) => {
+    const { server, admin, models, register, buyer, user, win } = await setup(t);
+    const { client: manager, user: account } = await register('기부처 담당자');
+    models.settings.update({ designatedBeneficiary, beneficiaryManagerUserId: account.id });
+    const shared = models.donors.create({ name: '=공동 기부자', donationMode: 'BENEFICIARY' });
+    const personal = models.donors.create({ name: '개인 기부자', donationMode: 'SELF', bankAccount });
+    const unpaid = win(shared.id, '=머그컵', 2000);
+    win(personal.id, '개인 물품', 7000);
+    const reported = win(shared.id, '책', 3000);
+    const paid = win(shared.id, '가방', 5000);
+    models.settlement.reportPayments(user.id, [reported, paid], true);
+    models.settlement.confirmPayments(account.id, [paid], true);
+
+    for (const url of ['/api/admin/beneficiary', '/api/admin/export/beneficiary.csv']) {
+        for (const client of [server.client(), buyer, manager]) {
+            assert.equal((await client('GET', url)).status, 403);
+        }
+    }
+    const { status, data } = await admin('GET', '/api/admin/beneficiary');
+    assert.equal(status, 200);
+    assert.equal(data.items.length, 3);
+    const { reportedAt, paidAt } = data.items[2];
+    assert.ok(reportedAt && paidAt);
+    const common = { provider: shared.name, buyerName: user.name, reportedAt: null, paidAt: null, confirmedBy: null };
+    assert.deepEqual(data, {
+        beneficiary: designatedBeneficiary.name,
+        manager: account,
+        totals: { total: 10000, paid: 5000, reported: 3000, unpaid: 2000 },
+        items: [
+            { ...common, auctionId: unpaid, title: '=머그컵', price: 2000, status: 'UNPAID' },
+            { ...common, auctionId: reported, title: '책', price: 3000, status: 'REPORTED', reportedAt },
+            { ...common, auctionId: paid, title: '가방', price: 5000, status: 'PAID', reportedAt, paidAt, confirmedBy: account.name },
+        ],
+    });
+
+    const csv = await admin('GET', '/api/admin/export/beneficiary.csv');
+    assert.equal(csv.status, 200);
+    assert.equal(csv.headers.get('content-disposition'), 'attachment; filename="beneficiary.csv"');
+    assert.deepEqual(csv.data.trim().split('\r\n'), [
+        '물품,기부자,낙찰자,금액,상태,입금 알림 시각,입금 확인 시각,확인한 사람',
+        "'=머그컵,'=공동 기부자,낙찰자,2000,입금 전,,,",
+        `책,'=공동 기부자,낙찰자,3000,확인 대기,${reportedAt},,`,
+        `가방,'=공동 기부자,낙찰자,5000,입금 확인됨,${reportedAt},${paidAt},기부처 담당자`,
+    ]);
+});
+
+test('beneficiary report works before setup and follows the current donation mode', async (t) => {
+    const { admin, models, win } = await setup(t);
+    const shared = models.donors.create({ name: '공동 기부자', donationMode: 'BENEFICIARY' });
+    const id = win(shared.id);
+    win(models.donors.findOrCreate('미설정').id, '방식 미설정 물품');
+    const { paidAt } = models.settlement.setAuctionPaid(id, true);
+    const { data } = await admin('GET', '/api/admin/beneficiary');
+    assert.equal(data.beneficiary, null);
+    assert.equal(data.manager, null);
+    assert.deepEqual(data.totals, { total: 2000, paid: 2000, reported: 0, unpaid: 0 });
+    assert.equal(data.items[0].confirmedBy, null);
+    const csv = await admin('GET', '/api/admin/export/beneficiary.csv');
+    assert.ok(csv.data.includes(`머그컵,공동 기부자,낙찰자,2000,입금 확인됨,,${paidAt},운영자`));
+
+    models.donors.update(shared.id, { donationMode: 'SELF', bankAccount });
+    assert.deepEqual((await admin('GET', '/api/admin/beneficiary')).data, {
+        beneficiary: null, manager: null, totals: { total: 0, paid: 0, reported: 0, unpaid: 0 }, items: [],
+    });
+});
+
+test('beneficiary report counts only the last valid win after re-auction', async (t) => {
+    const { admin, models, user } = await setup(t);
+    const { id: donorId } = models.donors.create({ name: '공동 기부자', donationMode: 'BENEFICIARY' });
+    const { item, auction } = startAuction(models, { donorId });
+    models.auctions.placeBid(auction.id, user.id, 2000);
+    models.auctions.close(auction.id);
+    models.settlement.setAuctionPaid(auction.id, true);
+    models.auctions.toggleStandby(item.id);
+    const next = models.auctions.start(item.id);
+    models.auctions.placeBid(next.id, user.id, 3000);
+    models.auctions.close(next.id);
+    models.auctions.toggleStandby(item.id);
+    models.auctions.close(models.auctions.start(item.id).id);
+    models.auctions.close(startAuction(models, { donorId, title: '미낙찰' }).auction.id);
+
+    const { data } = await admin('GET', '/api/admin/beneficiary');
+    assert.deepEqual(data.items.map((item) => item.auctionId), [next.id]);
+    assert.deepEqual(data.totals, { total: 3000, paid: 0, reported: 0, unpaid: 3000 });
 });
 
 test('csv shows pending reports and who confirmed', async (t) => {

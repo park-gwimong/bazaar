@@ -53,6 +53,7 @@ The event name, people and items in the screenshots are made-up examples.
 - Register, edit and delete items, attach photos, and import items from CSV
 - Run auctions: mark the next item → start → automatic close, with +30 seconds, close now and re-auction
 - See who confirms each deposit, filter by outstanding or reported payments, confirm eligible deposits, undo confirmations and download a settlement CSV
+- Review winning bids and payment totals for the designated cause in **기부처** (beneficiary), filter by payment status and download the full report as a CSV
 - Event name, start time, auction duration and minimum bid increment
 - Reset a participant's PIN
 
@@ -105,6 +106,7 @@ To deploy on a server with HTTPS, see [deploy/README.md](deploy/README.md) (Kore
 6. Under **보낼 돈** (money to send), winners see a separate account for each donor collecting their own proceeds and one shared account for the designated cause. After transferring money through their bank, they press **입금했어요** for that account. Items move from **입금 전** (unpaid) to **확인 대기** (awaiting confirmation). Winners can cancel a report until the deposit is confirmed.
 7. Under **받을 돈** (money to receive), donors with linked accounts check deposits to their own accounts. The designated manager checks deposits to the shared account. They can confirm a deposit even without a report, or send a report back if the money has not arrived. Confirmed items show **입금 확인됨**.
 8. In **participants · settlement**, organizers handle deposits to individual donors without linked accounts, deposits to the shared account without a manager, and items with no donation method set. Bulk confirmation and undo apply only to eligible items for that buyer. The dialog shows the amounts by account and how many items were excluded.
+9. Open the read-only **기부처** tab to see the total raised for the designated cause and the amounts confirmed, awaiting confirmation and unpaid. The filter changes only the list. Totals and the CSV cover all qualifying wins. The CSV includes buyer names and omits bank details. Changing a donor's donation method updates the report even after payment confirmation.
 
 Only the current recipient or the organizer assigned by these rules can undo a confirmation. Changing the linked account or manager transfers that permission and preserves past confirmations. The app does not query banks or move money.
 
