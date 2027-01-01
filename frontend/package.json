@@ -11,7 +11,7 @@
         "test": "vitest run"
     },
     "dependencies": {
-        "axios": "^1.22.0",
+        "axios": "^1.23.0",
         "canvas-confetti": "^1.9.0",
         "framer-motion": "^10.16.0",
         "react": "^18.2.0",
@@ -28,9 +28,9 @@
         "eslint": "^9.39.5",
         "eslint-plugin-react": "^7.37.5",
         "eslint-plugin-react-hooks": "^5.2.0",
-        "globals": "^17.15.0",
-        "jsdom": "^31.0.1",
-        "postcss": "^8.4.31",
+        "globals": "^17.15.1",
+        "jsdom": "^31.3.0",
+        "postcss": "^8.5.35",
         "tailwindcss": "^3.3.5",
         "vite": "^4.5.0",
         "vitest": "^0.34.6"
